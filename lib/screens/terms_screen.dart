@@ -79,11 +79,11 @@ class _TermsScreenState extends State<TermsScreen> {
                   ),
                   const SizedBox(height: 14),
                   _buildInfoCard(
-                    icon: Icons.contactless_rounded,
+                    icon: Icons.receipt_long_rounded,
                     color: const Color(0xFFF59E0B),
-                    title: '1. Quick Pay (Commercial • Stripe)',
+                    title: '1. Quick Bill Split (OCR & Itemised)',
                     body:
-                        'Commercial payments (such as car boots, markets, and fairs) are processed directly by Stripe. These transactions are subject to Stripe\'s terms of service and standard payment processing fees.',
+                        'Scan paper receipts or enter items manually, assign dishes and drinks to people at the table, and calculate proportional service charges or tips. Text recognition runs locally on your device, and final reimbursements take place outside QuidSplit via your own banking app or payment link.',
                   ),
                   const SizedBox(height: 14),
                   _buildInfoCard(
@@ -91,7 +91,7 @@ class _TermsScreenState extends State<TermsScreen> {
                     color: const Color(0xFF8B5CF6),
                     title: '2. Free Bank Transfer (QR / Link)',
                     body:
-                        'QuidSplit only creates a QR code or payment link for direct transfers up to £20. To use this feature, you need an account with Revolut, Monzo, Starling Bank, or PayPal, as those providers execute the actual transfer outside our app.',
+                        'QuidSplit generates a QR code or payment link for direct transfers with no amount or usage limits. To use this feature, you need an account with Revolut, Monzo, Starling Bank, or PayPal, as those providers execute the actual transfer outside our app.',
                   ),
                   const SizedBox(height: 14),
                   _buildInfoCard(

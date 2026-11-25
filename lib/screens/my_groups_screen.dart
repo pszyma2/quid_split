@@ -4,26 +4,125 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'group_dashboard_screen.dart';
 import 'group_gateway_screen.dart';
 
-class MyGroupsScreen extends StatefulWidget {
+class MyGroupsScreen extends StatelessWidget {
   const MyGroupsScreen({super.key});
 
-  @override
-  State<MyGroupsScreen> createState() => _MyGroupsScreenState();
-}
-
-class _MyGroupsScreenState extends State<MyGroupsScreen> {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final Color _primaryColor = const Color(0xFF10B981);
-  final Color _darkColor = const Color(0xFF0F172A);
-
-  bool _showArchive = false;
+  static const Color _primaryColor = Color(0xFF10B981);
+  static const Color _darkColor = Color(0xFF0F172A);
 
   String get _safeUserId => FirebaseAuth.instance.currentUser?.uid ?? '';
 
-  Future<void> _showRenameGroupDialog(String groupId, String currentName) async {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        backgroundColor: _primaryColor,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text(
+          'My Group Trips',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
+            child: TextButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ArchivedGroupsScreen(),
+                  ),
+                );
+              },
+              style: TextButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.18),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.inventory_2_outlined, size: 18),
+              label: const Text(
+                'Archive',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: const _GroupsListView(isClosed: false),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) =>
+                  GroupGatewayScreen(currentUserId: _safeUserId),
+            ),
+          );
+        },
+        backgroundColor: _darkColor,
+        icon: const Icon(Icons.add, color: Colors.white),
+        label: const Text(
+          'New / Join',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
+}
+
+class ArchivedGroupsScreen extends StatelessWidget {
+  const ArchivedGroupsScreen({super.key});
+
+  static const Color _primaryColor = Color(0xFF10B981);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        backgroundColor: _primaryColor,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text(
+          'Archived Trips',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: const _GroupsListView(isClosed: true),
+    );
+  }
+}
+
+class _GroupsListView extends StatefulWidget {
+  final bool isClosed;
+
+  const _GroupsListView({required this.isClosed});
+
+  @override
+  State<_GroupsListView> createState() => _GroupsListViewState();
+}
+
+class _GroupsListViewState extends State<_GroupsListView> {
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final Color _primaryColor = const Color(0xFF10B981);
+
+  String get _safeUserId => FirebaseAuth.instance.currentUser?.uid ?? '';
+
+  Future<void> _showRenameGroupDialog(
+    String groupId,
+    String currentName,
+  ) async {
     final String? newName = await showDialog<String>(
       context: context,
-      builder: (context) => _RenameGroupDialog(
+      builder: (dialogContext) => _RenameGroupDialog(
         initialName: currentName,
         primaryColor: _primaryColor,
       ),
@@ -52,20 +151,20 @@ class _MyGroupsScreenState extends State<MyGroupsScreen> {
   void _showDeleteGroupConfirmation(String groupId, String groupName) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text('Delete "$groupName"?'),
         content: const Text(
           'This will permanently delete this closed trip and all its expenses from the archive. This action cannot be undone.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               try {
                 await _firestore.collection('groups').doc(groupId).delete();
                 if (mounted) {
@@ -88,85 +187,10 @@ class _MyGroupsScreenState extends State<MyGroupsScreen> {
     );
   }
 
-  Widget _buildPillSwitch() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: GestureDetector(
-                onTap: () => setState(() => _showArchive = false),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    color: !_showArchive ? _primaryColor : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.local_fire_department,
-                        size: 18,
-                        color: !_showArchive ? Colors.white : const Color(0xFF64748B),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Active Trips',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: !_showArchive ? Colors.white : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: GestureDetector(
-                onTap: () => setState(() => _showArchive = true),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    color: _showArchive ? _primaryColor : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.inventory_2,
-                        size: 18,
-                        color: _showArchive ? Colors.white : const Color(0xFF64748B),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Archive',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: _showArchive ? Colors.white : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  @override
+  Widget build(BuildContext context) {
+    final bool isClosed = widget.isClosed;
 
-  Widget _buildGroupList(bool isClosed) {
     return StreamBuilder<QuerySnapshot>(
       stream: _firestore
           .collection('groups')
@@ -212,7 +236,12 @@ class _MyGroupsScreenState extends State<MyGroupsScreen> {
         }
 
         return ListView.builder(
-          padding: const EdgeInsets.only(top: 12, left: 16, right: 16, bottom: 100),
+          padding: EdgeInsets.only(
+            top: 16,
+            left: 16,
+            right: 16,
+            bottom: isClosed ? 28 : 100,
+          ),
           itemCount: groups.length,
           itemBuilder: (context, index) {
             final group = groups[index];
@@ -255,7 +284,10 @@ class _MyGroupsScreenState extends State<MyGroupsScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(Icons.edit_outlined, color: Colors.grey.shade600),
+                      icon: Icon(
+                        Icons.edit_outlined,
+                        color: Colors.grey.shade600,
+                      ),
                       tooltip: 'Rename Group',
                       onPressed: () {
                         _showRenameGroupDialog(group.id, groupName);
@@ -263,7 +295,10 @@ class _MyGroupsScreenState extends State<MyGroupsScreen> {
                     ),
                     if (isClosed)
                       IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.redAccent,
+                        ),
                         tooltip: 'Delete Group',
                         onPressed: () {
                           _showDeleteGroupConfirmation(group.id, groupName);
@@ -289,46 +324,6 @@ class _MyGroupsScreenState extends State<MyGroupsScreen> {
           },
         );
       },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: _primaryColor,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
-          'My Group Trips',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-      ),
-      body: Column(
-        children: [
-          _buildPillSwitch(),
-          Expanded(
-            child: _buildGroupList(_showArchive),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => GroupGatewayScreen(currentUserId: _safeUserId),
-            ),
-          );
-        },
-        backgroundColor: _darkColor,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text(
-          'New / Join',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-      ),
     );
   }
 }

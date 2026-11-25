@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 
 class Participant {
   final String id;

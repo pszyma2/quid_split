@@ -201,17 +201,17 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
   void _confirmDeleteDetails() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Remove Payment Details?'),
         content: const Text(
           'This will permanently delete your receiving bank details and payment link from the database. You can add them again at any time.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               setState(() => _isLoading = true);
               final user = FirebaseAuth.instance.currentUser;
               try {

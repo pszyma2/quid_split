@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'services/auth_service.dart';
-import 'screens/home_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'firebase_options.dart';
 import 'screens/app_lock_screen.dart';
@@ -33,6 +32,7 @@ class MyApp extends StatelessWidget {
     final String? currentUserId = authService.getCurrentUserId();
 
     return MaterialApp(
+      debugShowCheckedModeBanner: false,
       title: 'QuidSplit UK',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF10B981)),

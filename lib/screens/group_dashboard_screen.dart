@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
 import '../services/group_service.dart';
 import '../services/auth_service.dart';
 
@@ -30,7 +31,11 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _personNameController = TextEditingController();
 
+  final Map<String, String> _userNameCache = {};
+
   bool _isSettling = false;
+  bool _showPaidBreakdown = false;
+  bool _isSharingSummary = false;
 
   String get _effectiveCurrentUserId {
     final authUid = FirebaseAuth.instance.currentUser?.uid;
@@ -48,10 +53,35 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     super.dispose();
   }
 
+  Future<String> _getCachedUserName(
+    String uid, {
+    bool showYou = true,
+  }) async {
+    if (showYou && uid == _effectiveCurrentUserId) {
+      return 'You';
+    }
+    if (_userNameCache.containsKey(uid)) {
+      return _userNameCache[uid]!;
+    }
+    final String name = await _authService.getUserName(uid);
+    _userNameCache[uid] = name;
+    return name;
+  }
+
+  Future<Map<String, String>> _resolveNamesMap(
+    Iterable<String> ids, {
+    bool showYou = true,
+  }) async {
+    final Map<String, String> resolved = {};
+    for (final String id in ids) {
+      resolved[id] = await _getCachedUserName(id, showYou: showYou);
+    }
+    return resolved;
+  }
+
   Future<String> _resolveAdminName(String adminId) async {
     if (adminId.isEmpty) return 'Unknown';
-    if (adminId == _effectiveCurrentUserId) return 'You';
-    return await _authService.getUserName(adminId);
+    return await _getCachedUserName(adminId, showYou: true);
   }
 
   Future<void> _addGhostUser() async {
@@ -84,7 +114,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   void _showAddPersonDialog() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Add Person'),
         content: SingleChildScrollView(
           child: Column(
@@ -108,7 +138,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
@@ -125,17 +155,13 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const Center(child: CircularProgressIndicator()),
+      builder: (loadingContext) => const Center(child: CircularProgressIndicator()),
     );
 
     final String currentUid = _effectiveCurrentUserId;
     Map<String, String> membersMap = {};
     for (String id in memberIds) {
-      if (id == currentUid) {
-        membersMap[id] = 'You';
-      } else {
-        membersMap[id] = await _authService.getUserName(id);
-      }
+      membersMap[id] = await _getCachedUserName(id, showYou: true);
     }
 
     if (mounted) Navigator.pop(context);
@@ -150,8 +176,8 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     if (mounted) {
       showDialog(
         context: context,
-        builder: (context) => StatefulBuilder(
-          builder: (context, setState) => AlertDialog(
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (builderContext, setDialogState) => AlertDialog(
             title: const Text('Add New Expense'),
             content: SingleChildScrollView(
               child: Column(
@@ -178,7 +204,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                       labelText: 'Who paid?',
                       prefixIcon: Icon(Icons.person),
                     ),
-                    value: selectedPayerId,
+                    initialValue: selectedPayerId,
                     isExpanded: true,
                     items: membersMap.entries.map((entry) {
                       return DropdownMenuItem<String>(
@@ -188,7 +214,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                     }).toList(),
                     onChanged: (String? newValue) {
                       if (newValue != null) {
-                        setState(() {
+                        setDialogState(() {
                           selectedPayerId = newValue;
                         });
                       }
@@ -199,7 +225,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('Cancel'),
               ),
               ElevatedButton(
@@ -257,17 +283,12 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const Center(child: CircularProgressIndicator()),
+      builder: (loadingContext) => const Center(child: CircularProgressIndicator()),
     );
 
-    final String currentUid = _effectiveCurrentUserId;
     Map<String, String> membersMap = {};
     for (String id in memberIds) {
-      if (id == currentUid) {
-        membersMap[id] = 'You';
-      } else {
-        membersMap[id] = await _authService.getUserName(id);
-      }
+      membersMap[id] = await _getCachedUserName(id, showYou: true);
     }
 
     if (mounted) Navigator.pop(context);
@@ -285,8 +306,8 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     if (mounted) {
       showDialog(
         context: context,
-        builder: (context) => StatefulBuilder(
-          builder: (context, setState) => AlertDialog(
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (builderContext, setDialogState) => AlertDialog(
             title: const Text('Edit / Delete Expense'),
             content: SingleChildScrollView(
               child: Column(
@@ -311,7 +332,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                       labelText: 'Who paid?',
                       prefixIcon: Icon(Icons.person),
                     ),
-                    value: selectedPayerId,
+                    initialValue: selectedPayerId,
                     isExpanded: true,
                     items: membersMap.entries.map((entry) {
                       return DropdownMenuItem<String>(
@@ -321,7 +342,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                     }).toList(),
                     onChanged: (String? newValue) {
                       if (newValue != null) {
-                        setState(() {
+                        setDialogState(() {
                           selectedPayerId = newValue;
                         });
                       }
@@ -342,8 +363,10 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                         .doc(expenseId)
                         .delete();
 
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext);
+                    }
                     if (mounted) {
-                      Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Expense deleted successfully')),
                       );
@@ -360,7 +383,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                 label: const Text('Delete'),
               ),
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('Cancel'),
               ),
               ElevatedButton(
@@ -383,8 +406,10 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                       'paidBy': selectedPayerId,
                     });
 
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext);
+                    }
                     if (mounted) {
-                      Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Expense updated successfully')),
                       );
@@ -461,13 +486,13 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
 
       final String formattedAmount = amount.toStringAsFixed(2);
       final String shareMessage = paymentLink.isNotEmpty
-          ? 'Quid Split settlement: £$formattedAmount to $realName.\nPay online:$paymentLink\nSort Code: $displaySortCode\nAccount:$accountNumber'
-          : 'Quid Split settlement: £$formattedAmount to$realName.\nSort Code: $displaySortCode\nAccount:$accountNumber';
+          ? 'Quid Split settlement: £$formattedAmount to $realName.\nPay online: $paymentLink\nSort Code: $displaySortCode\nAccount: $accountNumber'
+          : 'Quid Split settlement: £$formattedAmount to $realName.\nSort Code: $displaySortCode\nAccount: $accountNumber';
 
       if (mounted) {
         showDialog(
           context: context,
-          builder: (context) => AlertDialog(
+          builder: (dialogContext) => AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: Text(
               'Pay $realName',
@@ -500,7 +525,14 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                         ),
                         child: QrImageView(
                           data: paymentLink,
-                          foregroundColor: const Color(0xFF0F172A),
+                          eyeStyle: const QrEyeStyle(
+                            eyeShape: QrEyeShape.square,
+                            color: Color(0xFF0F172A),
+                          ),
+                          dataModuleStyle: const QrDataModuleStyle(
+                            dataModuleShape: QrDataModuleShape.square,
+                            color: Color(0xFF0F172A),
+                          ),
                         ),
                       ),
                     ),
@@ -639,7 +671,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('Close', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
@@ -651,19 +683,307 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     }
   }
 
-  Widget _buildSettlementResults(List<dynamic> settlement, bool isAdmin) {
-    if (settlement.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(24.0),
-        child: Text(
-          'Group settled! Everyone is even.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-      );
+  Map<String, double> _calculatePaidTotals(
+    List<QueryDocumentSnapshot> expenses,
+    List<dynamic> members,
+  ) {
+    final Map<String, double> totals = {};
+    for (final dynamic member in members) {
+      final String id = member.toString();
+      if (id.isNotEmpty) {
+        totals[id] = 0.0;
+      }
     }
 
-    final String currentUid = _effectiveCurrentUserId;
+    for (final QueryDocumentSnapshot doc in expenses) {
+      final Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+      final double amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
+      final String paidById = (data['paidBy'] ?? _effectiveCurrentUserId).toString();
+      totals[paidById] = (totals[paidById] ?? 0.0) + amount;
+    }
+
+    return totals;
+  }
+
+  Future<void> _shareSettlementSummary({
+    required String tripName,
+    required String tripPin,
+    required double totalSpent,
+    required double perPerson,
+    required int memberCount,
+    required Map<String, double> paidTotals,
+    required List<dynamic> settlement,
+  }) async {
+    if (_isSharingSummary) return;
+
+    setState(() => _isSharingSummary = true);
+    try {
+      final Set<String> allIds = <String>{...paidTotals.keys};
+      for (final dynamic s in settlement) {
+        allIds.add(s['fromUserId'].toString());
+        allIds.add(s['toUserId'].toString());
+      }
+
+      final Map<String, String> realNames = await _resolveNamesMap(
+        allIds,
+        showYou: false,
+      );
+
+      final List<MapEntry<String, double>> sortedPaid = paidTotals.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+
+      final StringBuffer sb = StringBuffer();
+      final String heading = tripName.isNotEmpty
+          ? 'QuidSplit — $tripName'
+          : 'QuidSplit — Trip Summary (PIN: $tripPin)';
+
+      sb.writeln(heading);
+      sb.writeln(
+        'Total spent: £${totalSpent.toStringAsFixed(2)} ($memberCount ${memberCount == 1 ? 'person' : 'people'})',
+      );
+      sb.writeln('Share per person: £${perPerson.toStringAsFixed(2)}');
+
+      if (sortedPaid.isNotEmpty) {
+        sb.writeln('\nWho paid:');
+        for (final MapEntry<String, double> entry in sortedPaid) {
+          final String name = realNames[entry.key] ?? 'Unknown';
+          sb.writeln('• $name: £${entry.value.toStringAsFixed(2)}');
+        }
+      }
+
+      sb.writeln('\nFinal Settlement:');
+      if (settlement.isEmpty) {
+        sb.writeln('Everyone is even — no transfers needed!');
+      } else {
+        for (final dynamic s in settlement) {
+          final double amount = (s['amount'] as num).toDouble();
+          final String fromName = realNames[s['fromUserId'].toString()] ?? 'Unknown';
+          final String toName = realNames[s['toUserId'].toString()] ?? 'Unknown';
+          final bool isPaid = s['isPaid'] ?? false;
+          final String statusSuffix = isPaid ? ' (Paid)' : '';
+          sb.writeln('• $fromName → $toName: £${amount.toStringAsFixed(2)}$statusSuffix');
+        }
+      }
+
+      await SharePlus.instance.share(
+        ShareParams(text: sb.toString().trim()),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error sharing summary: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSharingSummary = false);
+    }
+  }
+
+  Widget _buildTripSummaryCard({
+    required double totalSpent,
+    required double perPerson,
+    required int memberCount,
+    required int expenseCount,
+    required Map<String, double> paidTotals,
+  }) {
+    final List<MapEntry<String, double>> sortedPaid = paidTotals.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        children: [
+          IntrinsicHeight(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'TOTAL SPENT',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF64748B),
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '£${totalSpent.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$expenseCount ${expenseCount == 1 ? 'expense' : 'expenses'}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                VerticalDivider(
+                  width: 24,
+                  thickness: 1,
+                  color: Colors.grey.shade300,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'PER PERSON',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF64748B),
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '£${perPerson.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: _primaryColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$memberCount ${memberCount == 1 ? 'person' : 'people'}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (sortedPaid.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Divider(height: 1, color: Colors.grey.shade200),
+            InkWell(
+              onTap: () {
+                setState(() {
+                  _showPaidBreakdown = !_showPaidBreakdown;
+                });
+              },
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 2),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.people_outline,
+                      size: 18,
+                      color: _primaryColor,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Who paid what',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      _showPaidBreakdown
+                          ? Icons.keyboard_arrow_up
+                          : Icons.keyboard_arrow_down,
+                      size: 20,
+                      color: const Color(0xFF64748B),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_showPaidBreakdown)
+              FutureBuilder<Map<String, String>>(
+                future: _resolveNamesMap(
+                  sortedPaid.map((entry) => entry.key),
+                  showYou: true,
+                ),
+                builder: (context, snapshot) {
+                  final Map<String, String> names = snapshot.data ?? {};
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Column(
+                      children: sortedPaid.map((entry) {
+                        final String fallbackName =
+                            entry.key == _effectiveCurrentUserId
+                                ? 'You'
+                                : (_userNameCache[entry.key] ?? '...');
+                        final String displayName =
+                            names[entry.key] ?? fallbackName;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  displayName,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF334155),
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '£${entry.value.toStringAsFixed(2)}',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  );
+                },
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSettlementResults({
+    required List<dynamic> settlement,
+    required bool isAdmin,
+    required List<QueryDocumentSnapshot> expenses,
+    required List<dynamic> members,
+    required String tripPin,
+    required String tripName,
+  }) {
+    final Map<String, double> paidTotals = _calculatePaidTotals(expenses, members);
+    final double totalSpent = paidTotals.values.fold(0.0, (acc, v) => acc + v);
+    final int memberCount = paidTotals.length;
+    final double perPerson = memberCount > 0 ? totalSpent / memberCount : 0.0;
 
     return Container(
       width: double.infinity,
@@ -675,114 +995,179 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Final Settlement',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF0F172A),
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Final Settlement',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _isSharingSummary
+                      ? null
+                      : () => _shareSettlementSummary(
+                            tripName: tripName,
+                            tripPin: tripPin,
+                            totalSpent: totalSpent,
+                            perPerson: perPerson,
+                            memberCount: memberCount,
+                            paidTotals: paidTotals,
+                            settlement: settlement,
+                          ),
+                  style: TextButton.styleFrom(
+                    backgroundColor: _primaryColor.withValues(alpha: 0.12),
+                    foregroundColor: _primaryColor,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  icon: _isSharingSummary
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: _primaryColor,
+                          ),
+                        )
+                      : const Icon(Icons.share, size: 18),
+                  label: const Text(
+                    'Share',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
-            ...settlement.map((s) {
-              final double amount = (s['amount'] as num).toDouble();
-              final String fromId = s['fromUserId'];
-              final String toId = s['toUserId'];
+            _buildTripSummaryCard(
+              totalSpent: totalSpent,
+              perPerson: perPerson,
+              memberCount: memberCount,
+              expenseCount: expenses.length,
+              paidTotals: paidTotals,
+            ),
+            const SizedBox(height: 16),
+            if (settlement.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12.0),
+                child: Center(
+                  child: Text(
+                    'Group settled! Everyone is even.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              )
+            else
+              ...settlement.map((s) {
+                final double amount = (s['amount'] as num).toDouble();
+                final String fromId = s['fromUserId'];
+                final String toId = s['toUserId'];
 
-              final bool isPaid = s['isPaid'] ?? false;
+                final bool isPaid = s['isPaid'] ?? false;
 
-              Future<String> resolveName(String id) async {
-                if (id == currentUid) return 'You';
-                return await _authService.getUserName(id);
-              }
+                return FutureBuilder<List<String>>(
+                  future: Future.wait([
+                    _getCachedUserName(fromId, showYou: true),
+                    _getCachedUserName(toId, showYou: true),
+                  ]),
+                  builder: (builderContext, snapshot) {
+                    String fromName = fromId == _effectiveCurrentUserId
+                        ? 'You'
+                        : (_userNameCache[fromId] ?? '...');
+                    String toName = toId == _effectiveCurrentUserId
+                        ? 'You'
+                        : (_userNameCache[toId] ?? '...');
 
-              return FutureBuilder<List<String>>(
-                future: Future.wait([resolveName(fromId), resolveName(toId)]),
-                builder: (context, snapshot) {
-                  String fromName = '...';
-                  String toName = '...';
+                    if (snapshot.hasData) {
+                      fromName = snapshot.data![0];
+                      toName = snapshot.data![1];
+                    }
 
-                  if (snapshot.hasData) {
-                    fromName = snapshot.data![0];
-                    toName = snapshot.data![1];
-                  }
-
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    color: isPaid ? Colors.grey.shade50 : Colors.green.shade50,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                        color: isPaid ? Colors.grey.shade300 : Colors.green.shade200,
-                      ),
-                    ),
-                    child: ListTile(
-                      onTap: !isPaid ? () => _showPaymentDetails(toId, toName, amount) : null,
-                      leading: Icon(
-                        isPaid ? Icons.check_circle : Icons.payment,
-                        color: isPaid ? Colors.grey : Colors.green,
-                      ),
-                      title: Text(
-                        '$fromName must pay$toName',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          decoration: isPaid ? TextDecoration.lineThrough : null,
-                          color: isPaid ? Colors.grey.shade600 : Colors.black,
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      color: isPaid ? Colors.grey.shade50 : Colors.green.shade50,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                          color: isPaid ? Colors.grey.shade300 : Colors.green.shade200,
                         ),
                       ),
-                      subtitle: isPaid
-                          ? Text('Settled', style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold))
-                          : null,
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (!isPaid)
-                            IconButton(
-                              icon: Icon(Icons.account_balance, color: _primaryColor),
-                              tooltip: 'Payment Details',
-                              onPressed: () => _showPaymentDetails(toId, toName, amount),
-                            ),
-                          Text(
-                            '£${amount.toStringAsFixed(2)}',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              color: isPaid ? Colors.grey.shade500 : Colors.green,
-                              decoration: isPaid ? TextDecoration.lineThrough : null,
-                            ),
+                      child: ListTile(
+                        onTap: !isPaid ? () => _showPaymentDetails(toId, toName, amount) : null,
+                        leading: Icon(
+                          isPaid ? Icons.check_circle : Icons.payment,
+                          color: isPaid ? Colors.grey : Colors.green,
+                        ),
+                        title: Text(
+                          '$fromName must pay $toName',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            decoration: isPaid ? TextDecoration.lineThrough : null,
+                            color: isPaid ? Colors.grey.shade600 : Colors.black,
                           ),
-                          if (isAdmin)
-                            Checkbox(
-                              value: isPaid,
-                              activeColor: Colors.grey,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                              onChanged: (bool? newValue) async {
-                                if (newValue != null) {
-                                  try {
-                                    await _groupService.toggleDebtPaymentStatus(
-                                      widget.groupId,
-                                      fromId,
-                                      toId,
-                                      newValue,
-                                    );
-                                  } catch (e) {
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('Error: $e')),
+                        ),
+                        subtitle: isPaid
+                            ? Text('Settled', style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold))
+                            : null,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (!isPaid)
+                              IconButton(
+                                icon: Icon(Icons.account_balance, color: _primaryColor),
+                                tooltip: 'Payment Details',
+                                onPressed: () => _showPaymentDetails(toId, toName, amount),
+                              ),
+                            Text(
+                              '£${amount.toStringAsFixed(2)}',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: isPaid ? Colors.grey.shade500 : Colors.green,
+                                decoration: isPaid ? TextDecoration.lineThrough : null,
+                              ),
+                            ),
+                            if (isAdmin)
+                              Checkbox(
+                                value: isPaid,
+                                activeColor: Colors.grey,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                                onChanged: (bool? newValue) async {
+                                  if (newValue != null) {
+                                    try {
+                                      await _groupService.toggleDebtPaymentStatus(
+                                        widget.groupId,
+                                        fromId,
+                                        toId,
+                                        newValue,
                                       );
+                                    } catch (e) {
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('Error: $e')),
+                                        );
+                                      }
                                     }
                                   }
-                                }
-                              },
-                            ),
-                        ],
+                                },
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                },
-              );
-            }),
+                    );
+                  },
+                );
+              }),
           ],
         ),
       ),
@@ -915,6 +1300,8 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
           final bool isAdmin = adminId == currentUid;
           final List<dynamic> settlementData = groupData['settlement'] ?? [];
           final List<dynamic> members = groupData['members'] as List<dynamic>? ?? [];
+          final String tripPin = (groupData['pin'] ?? 'ERROR').toString();
+          final String tripName = (groupData['name'] ?? groupData['title'] ?? '').toString().trim();
 
           return FutureBuilder<String>(
             future: _resolveAdminName(adminId),
@@ -950,7 +1337,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                groupData['pin'] ?? 'ERROR',
+                                tripPin,
                                 style: TextStyle(
                                   color: _primaryColor,
                                   fontSize: 40,
@@ -1059,12 +1446,13 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                     ),
                                     title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
                                     subtitle: FutureBuilder<String>(
-                                      future: paidById == currentUid
-                                          ? Future.value('You')
-                                          : _authService.getUserName(paidById),
+                                      future: _getCachedUserName(paidById, showYou: true),
                                       builder: (context, snapshot) {
-                                        final name = snapshot.data ?? '...';
-                                        return Text(!isClosed ? 'Paid by: $name (Tap to edit)' : 'Paid by:$name');
+                                        final name = snapshot.data ??
+                                            (paidById == currentUid
+                                                ? 'You'
+                                                : (_userNameCache[paidById] ?? '...'));
+                                        return Text(!isClosed ? 'Paid by: $name (Tap to edit)' : 'Paid by: $name');
                                       },
                                     ),
                                     trailing: Text(
@@ -1080,7 +1468,14 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                         ),
                       if (isClosed)
                         SliverToBoxAdapter(
-                          child: _buildSettlementResults(settlementData, isAdmin),
+                          child: _buildSettlementResults(
+                            settlement: settlementData,
+                            isAdmin: isAdmin,
+                            expenses: expenses,
+                            members: members,
+                            tripPin: tripPin,
+                            tripName: tripName,
+                          ),
                         )
                       else
                         SliverFillRemaining(

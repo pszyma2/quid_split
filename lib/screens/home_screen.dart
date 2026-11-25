@@ -5,6 +5,7 @@ import 'quick_split_screen.dart';
 import 'friend_transfer_screen.dart';
 import 'profile_screen.dart';
 import 'my_groups_screen.dart';
+import 'all_history_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -42,7 +43,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Choose how you want to split or take payments today.',
+                      'Choose how you want to split bills or settle up today.',
                       style: TextStyle(
                         fontSize: 15,
                         color: Color(0xFF64748B),
@@ -52,25 +53,29 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 24),
                     _buildFeatureCard(
                       context: context,
-                      badgeText: 'STRIPE • COMMERCIAL',
-                      title: 'Quick Pay',
-                      subtitle: 'Card, Apple & Google Pay. Take secure payments on markets & fairs via Stripe.',
-                      icon: Icons.contactless_rounded,
+                      badgeText: 'OCR • ITEM BY ITEM',
+                      title: 'Quick Bill Split',
+                      subtitle:
+                          'Scan a receipt, assign dishes & drinks, add tip and share instant QR breakdowns.',
+                      icon: Icons.receipt_long_rounded,
                       color: const Color(0xFFF59E0B),
                       secondaryColor: const Color(0xFFD97706),
                       onTap: () {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (context) => const QuickSplitScreen()),
+                          MaterialPageRoute(
+                            builder: (context) => const QuickSplitScreen(),
+                          ),
                         );
                       },
                     ),
                     const SizedBox(height: 18),
                     _buildFeatureCard(
                       context: context,
-                      badgeText: '0% FEE • MAX £20',
+                      badgeText: '0% FEE • UNLIMITED',
                       title: 'Free Bank Transfer',
-                      subtitle: 'Generate an instant QR code via Revolut, Starling, Monzo or PayPal.',
+                      subtitle:
+                          'Generate an instant QR code via Revolut, Starling, Monzo or PayPal.',
                       icon: Icons.qr_code_2_rounded,
                       color: const Color(0xFF8B5CF6),
                       secondaryColor: const Color(0xFF6D28D9),
@@ -78,7 +83,8 @@ class HomeScreen extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => FriendTransferScreen(currentUserId: _safeUserId),
+                            builder: (context) =>
+                                FriendTransferScreen(currentUserId: _safeUserId),
                           ),
                         );
                       },
@@ -88,7 +94,8 @@ class HomeScreen extends StatelessWidget {
                       context: context,
                       badgeText: 'SHARED • UNLIMITED',
                       title: 'Group Trips',
-                      subtitle: 'Create or join a group for pub rounds, holidays and shared expenses.',
+                      subtitle:
+                          'Create or join a group for pub rounds, holidays and shared expenses.',
                       icon: Icons.flight_takeoff_rounded,
                       color: const Color(0xFF10B981),
                       secondaryColor: const Color(0xFF059669),
@@ -97,6 +104,25 @@ class HomeScreen extends StatelessWidget {
                           context,
                           MaterialPageRoute(
                             builder: (context) => const MyGroupsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    _buildFeatureCard(
+                      context: context,
+                      badgeText: 'ALL IN ONE • LEDGER',
+                      title: 'Bill History',
+                      subtitle:
+                          'Check every saved bill, group trip and QR transfer in one place and track who paid.',
+                      icon: Icons.history_rounded,
+                      color: const Color(0xFF0284C7),
+                      secondaryColor: const Color(0xFF0369A1),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AllHistoryScreen(),
                           ),
                         );
                       },
@@ -380,7 +406,10 @@ class HomeScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: color.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(8),

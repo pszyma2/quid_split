@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/auth_service.dart';
+import '../widgets/support_banner.dart';
 import 'welcome_screen.dart';
 import 'bank_details_screen.dart';
 import 'terms_screen.dart';
+import 'about_studio_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -82,20 +84,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _showDeleteAccountConfirmation() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Delete Account?'),
         content: const Text(
           'This will permanently delete your user profile and remove you from all active trips. This action cannot be undone.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               try {
                 await _authService.deleteAccount();
                 if (mounted) {
@@ -142,7 +144,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     const Color blueAccent = Color(0xFF3B82F6);
     const Color amberAccent = Color(0xFFF59E0B);
     const Color emeraldAccent = Color(0xFF10B981);
-    const Color purpleAccent = Color(0xFF8B5CF6);
+    const Color studioBlueAccent = Color(0xFF0284C7);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -279,10 +281,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
                         padding: const EdgeInsets.all(20),
-                        decoration: _glowCardDecoration(purpleAccent),
+                        decoration: _glowCardDecoration(const Color.fromARGB(255, 11, 36, 95)),
                         child: const Row(
                           children: [
-                            Icon(Icons.gavel_rounded, color: purpleAccent, size: 28),
+                            Icon(Icons.gavel_rounded, color: Color.fromARGB(255, 21, 64, 166), size: 28),
                             SizedBox(width: 16),
                             Expanded(
                               child: Column(
@@ -293,7 +295,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
-                                      color: Color(0xFF0F172A),
+                                      color: Color.fromARGB(255, 0, 0, 0),
                                     ),
                                   ),
                                   Text(
@@ -303,11 +305,69 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ],
                               ),
                             ),
-                            Icon(Icons.chevron_right, color: Colors.grey),
+                            Icon(Icons.chevron_right, color: Color.fromARGB(255, 38, 14, 157)),
                           ],
                         ),
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    InkWell(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AboutStudioScreen(),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: _glowCardDecoration(studioBlueAccent),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 34,
+                              height: 34,
+                              child: Image.asset(
+                                'assets/images/icon_pag.png',
+                                fit: BoxFit.contain,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return const Icon(
+                                    Icons.apps_rounded,
+                                    color: studioBlueAccent,
+                                    size: 28,
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'About PaG studio',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  Text(
+                                    'Our story, website & other apps',
+                                    style: TextStyle(fontSize: 13, color: Colors.grey),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right, color: Colors.grey),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const SupportBanner(),
                     const SizedBox(height: 36),
                     InkWell(
                       onTap: _handleLogout,
