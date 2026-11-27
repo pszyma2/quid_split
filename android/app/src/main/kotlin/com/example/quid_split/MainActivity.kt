@@ -1,4 +1,4 @@
-package com.example.quid_split
+package com.pagstudio.quidsplit
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

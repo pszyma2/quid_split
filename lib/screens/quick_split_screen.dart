@@ -4,11 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import '../models/live_bill_session.dart';
 import '../models/quick_split_bill.dart';
+import '../services/live_bill_service.dart';
 import '../services/quick_split_service.dart';
 import '../services/receipt_parser_service.dart';
+import 'live_bill_screen.dart';
 import 'saved_bills_screen.dart';
 import '../widgets/support_banner.dart';
 
@@ -32,6 +36,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   final ImagePicker _imagePicker = ImagePicker();
   final ReceiptParserService _parserService = ReceiptParserService();
   final QuickSplitService _quickSplitService = QuickSplitService();
+  final LiveBillService _liveBillService = LiveBillService();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   final List<String> _people = ['You'];
@@ -40,6 +45,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
 
   bool _isScanning = false;
   bool _isSaving = false;
+  bool _isStartingLive = false;
   bool _hasUnsavedChanges = false;
 
   String? _currentBillId;
@@ -82,6 +88,16 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   void dispose() {
     _parserService.dispose();
     super.dispose();
+  }
+
+  String _formatPound(double amount) {
+    if (amount.abs() < 0.005) {
+      return '£0.00';
+    }
+    if (amount < 0) {
+      return '-£${amount.abs().toStringAsFixed(2)}';
+    }
+    return '£${amount.toStringAsFixed(2)}';
   }
 
   void _applySavedBill(SavedQuickBill bill) {
@@ -153,10 +169,17 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
     if (_useCustomTipAmount) {
       return _customTipAmount;
     }
+    if (_itemsSubtotal <= 0) {
+      return 0.0;
+    }
     return _itemsSubtotal * (_tipPercent / 100.0);
   }
 
   double get _grandTotal => _itemsSubtotal + _totalTip;
+
+  bool get _hasUnassignedItems {
+    return _items.any((item) => item.assignedTo.isEmpty);
+  }
 
   double get _unassignedTotal {
     return _items
@@ -179,8 +202,11 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         .where((item) => item.assignedTo.isNotEmpty)
         .fold(0.0, (acc, item) => acc + item.price);
 
-    if (assignedSubtotal <= 0 || _totalTip <= 0) return 0.0;
-    final double shareRatio = _personItemsSubtotal(person) / assignedSubtotal;
+    final double personSubtotal = _personItemsSubtotal(person);
+    if (assignedSubtotal <= 0 || _totalTip <= 0 || personSubtotal <= 0) {
+      return 0.0;
+    }
+    final double shareRatio = personSubtotal / assignedSubtotal;
     return _totalTip * shareRatio;
   }
 
@@ -204,6 +230,228 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       customTipAmount: _customTipAmount,
       createdAt: now,
       updatedAt: now,
+    );
+  }
+
+  Future<void> _handleGoLive() async {
+    final String? enteredTitle = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _BillTitleDialog(
+        titleText: 'Start Live Table',
+        confirmLabel: 'Go Live',
+        initialTitle: _currentBillTitle ?? _defaultBillTitle(),
+        primaryColor: _primaryColor,
+      ),
+    );
+
+    if (enteredTitle == null || enteredTitle.isEmpty || !mounted) return;
+
+    setState(() => _isStartingLive = true);
+    try {
+      final String hostName =
+          _myName.isNotEmpty && _myName != 'Me' ? _myName : 'Host';
+
+      final List<LiveBillItem> liveItems = _items
+          .map(
+            (item) => LiveBillItem(
+              id: item.id,
+              name: item.name,
+              price: item.price,
+              assignedTo: List<String>.from(item.assignedTo),
+              receiptLabel: 'Receipt 1',
+              paidBy: hostName,
+            ),
+          )
+          .toList();
+
+      final String code = await _liveBillService.createSession(
+        title: enteredTitle,
+        hostName: hostName,
+        hostSortCode: _mySortCode,
+        hostAccountNumber: _myAccountNumber,
+        hostPaymentLink: _myPaymentLink,
+        people: List<String>.from(_people),
+        items: liveItems,
+        tipPercent: _tipPercent,
+        useCustomTipAmount: _useCustomTipAmount,
+        customTipAmount: _customTipAmount,
+      );
+
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => LiveBillScreen(
+            sessionCode: code,
+            myName: hostName,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not start live table: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isStartingLive = false);
+    }
+  }
+
+  String? _extractTableCodeFromQr(String rawValue) {
+    final cleaned = rawValue.trim().toUpperCase();
+    if (cleaned.startsWith('QUIDSPLIT_LIVE:')) {
+      return cleaned.replaceFirst('QUIDSPLIT_LIVE:', '').trim();
+    }
+    final match = RegExp(r'\b[A-Z0-9]{6}\b').firstMatch(cleaned);
+    return match?.group(0);
+  }
+
+  Future<void> _showJoinLiveDialog() async {
+    final TextEditingController codeController = TextEditingController();
+    final TextEditingController nameController = TextEditingController(
+      text: _myName.isNotEmpty && _myName != 'Me' ? _myName : '',
+    );
+    bool isJoining = false;
+
+    await showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text('Join Live Table'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: codeController,
+                autofocus: true,
+                textCapitalization: TextCapitalization.characters,
+                maxLength: 6,
+                decoration: const InputDecoration(
+                  labelText: '6-Character Table Code',
+                  hintText: 'e.g. X7K9P2',
+                  prefixIcon: Icon(Icons.tag),
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    side: BorderSide(color: _primaryColor),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: Icon(Icons.qr_code_scanner, color: _primaryColor, size: 18),
+                  label: Text(
+                    'Scan QR',
+                    style: TextStyle(
+                      color: _darkColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  onPressed: isJoining
+                      ? null
+                      : () async {
+                          final String? scannedCode =
+                              await Navigator.push<String>(
+                            this.context,
+                            MaterialPageRoute(
+                              builder: (context) => const _LiveQrScannerPage(),
+                            ),
+                          );
+                          if (scannedCode != null && scannedCode.isNotEmpty) {
+                            setDialogState(() {
+                              codeController.text = scannedCode;
+                            });
+                          }
+                        },
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Your Name',
+                  hintText: 'e.g. Aga, Mark',
+                  prefixIcon: Icon(Icons.person_outline),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isJoining ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
+              onPressed: isJoining
+                  ? null
+                  : () async {
+                      final code = codeController.text.trim().toUpperCase();
+                      final name = nameController.text.trim();
+                      if (code.length < 4 || name.isEmpty) {
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Enter the table code and your name.'),
+                          ),
+                        );
+                        return;
+                      }
+
+                      setDialogState(() => isJoining = true);
+                      try {
+                        final session = await _liveBillService.joinSession(
+                          code: code,
+                          personName: name,
+                        );
+                        if (!mounted) return;
+                        Navigator.pop(dialogContext);
+                        await Navigator.push(
+                          this.context,
+                          MaterialPageRoute(
+                            builder: (context) => LiveBillScreen(
+                              sessionCode: session.code,
+                              myName: name,
+                            ),
+                          ),
+                        );
+                      } catch (e) {
+                        setDialogState(() => isJoining = false);
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                e.toString().replaceFirst('Exception: ', ''),
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+              child: isJoining
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Text(
+                      'Join',
+                      style: TextStyle(color: Colors.white),
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -260,7 +508,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Saved "$enteredTitle"! Track payments anytime in Saved Bills.'),
+            content: Text(
+              'Saved "$enteredTitle"! Track payments anytime in Saved Bills.',
+            ),
           ),
         );
       } catch (e) {
@@ -661,10 +911,12 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
             const SizedBox(height: 16),
             TextField(
               controller: priceController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+                signed: true,
+              ),
               decoration: const InputDecoration(
-                labelText: 'Price (£)',
+                labelText: 'Price (£) — use minus for discount',
                 prefixIcon: Icon(Icons.currency_pound),
               ),
             ),
@@ -695,7 +947,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
               final price = double.tryParse(
                 priceController.text.trim().replaceAll(',', '.'),
               );
-              if (name.isEmpty || price == null || price <= 0) return;
+              if (name.isEmpty || price == null || price == 0) return;
 
               setState(() {
                 if (existingItem != null) {
@@ -779,9 +1031,10 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
     final double tip = _personProportionalTip(person);
     final StringBuffer sb = StringBuffer();
 
-    final String heading = _currentBillTitle != null && _currentBillTitle!.isNotEmpty
-        ? 'QuidSplit ($_currentBillTitle) — Breakdown for $person:'
-        : 'QuidSplit Bill Breakdown for $person:';
+    final String heading =
+        _currentBillTitle != null && _currentBillTitle!.isNotEmpty
+            ? 'QuidSplit ($_currentBillTitle) — Breakdown for $person:'
+            : 'QuidSplit Bill Breakdown for $person:';
 
     sb.writeln(heading);
     for (final item in _items) {
@@ -790,13 +1043,13 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         final String splitNote = item.assignedTo.length > 1
             ? ' (split ${item.assignedTo.length} ways)'
             : '';
-        sb.writeln('- ${item.name}$splitNote: £${share.toStringAsFixed(2)}');
+        sb.writeln('- ${item.name}$splitNote: ${_formatPound(share)}');
       }
     }
     if (tip > 0) {
-      sb.writeln('- Service Charge / Tip: £${tip.toStringAsFixed(2)}');
+      sb.writeln('- Service Charge / Tip: ${_formatPound(tip)}');
     }
-    sb.writeln('Total to pay $_myName: £${grandTotal.toStringAsFixed(2)}');
+    sb.writeln('Total to pay $_myName: ${_formatPound(grandTotal)}');
 
     if (_myPaymentLink.isNotEmpty) {
       sb.writeln('\nPay online: $_myPaymentLink');
@@ -817,7 +1070,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
 
   void _showPersonSettlementDialog(String person) {
     final double amount = _personGrandTotal(person);
-    final String formattedAmount = amount.toStringAsFixed(2);
+    final String formattedAmount = _formatPound(amount);
     final String shareMessage = _buildShareBreakdownForPerson(person);
 
     final String cleanSortCode = _mySortCode.replaceAll(RegExp(r'[^0-9]'), '');
@@ -842,7 +1095,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '£$formattedAmount',
+                formattedAmount,
                 style: TextStyle(
                   fontSize: 36,
                   fontWeight: FontWeight.w900,
@@ -879,10 +1132,11 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                               ),
                             ),
                             Text(
-                              '£${share.toStringAsFixed(2)}',
-                              style: const TextStyle(
+                              _formatPound(share),
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
+                                color: share < 0 ? _primaryColor : _darkColor,
                               ),
                             ),
                           ],
@@ -902,7 +1156,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                             ),
                           ),
                           Text(
-                            '£${_personProportionalTip(person).toStringAsFixed(2)}',
+                            _formatPound(_personProportionalTip(person)),
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
@@ -1180,7 +1434,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                 ),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
                   child: Row(
                     children: [
                       Expanded(
@@ -1221,6 +1475,75 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _darkColor,
                             padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _isStartingLive ? null : _handleGoLive,
+                          icon: _isStartingLive
+                              ? SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    color: _primaryColor,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.sensors,
+                                  color: _primaryColor,
+                                  size: 18,
+                                ),
+                          label: Text(
+                            'Go Live',
+                            style: TextStyle(
+                              color: _darkColor,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            side: BorderSide(color: _primaryColor),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _showJoinLiveDialog,
+                          icon: Icon(
+                            Icons.qr_code_2,
+                            color: _darkColor,
+                            size: 18,
+                          ),
+                          label: Text(
+                            'Join Live',
+                            style: TextStyle(
+                              color: _darkColor,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            side: BorderSide(color: _darkColor),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -1301,7 +1624,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                   ),
                 ),
               ),
-              if (_unassignedTotal > 0)
+              if (_hasUnassignedItems)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -1328,7 +1651,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Unassigned items: £${_unassignedTotal.toStringAsFixed(2)} — tap names below each item.',
+                              'Unassigned items: ${_formatPound(_unassignedTotal)} — tap names below each item.',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -1357,7 +1680,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                         ),
                         const SizedBox(height: 12),
                         const Text(
-                          'Scan a paper receipt or add items manually to split the bill item by item.',
+                          'Scan a paper receipt, add items manually, or tap Go Live to open a live table right away.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Color(0xFF64748B),
@@ -1418,11 +1741,13 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
-                                        '£${item.price.toStringAsFixed(2)}',
+                                        _formatPound(item.price),
                                         style: TextStyle(
                                           fontSize: 17,
                                           fontWeight: FontWeight.w900,
-                                          color: _darkColor,
+                                          color: item.price < 0
+                                              ? _primaryColor
+                                              : _darkColor,
                                         ),
                                       ),
                                       const SizedBox(width: 4),
@@ -1538,7 +1863,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                       ),
                                     ),
                                     Text(
-                                      '£${_totalTip.toStringAsFixed(2)}',
+                                      _formatPound(_totalTip),
                                       style: TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w800,
@@ -1558,7 +1883,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                     ChoiceChip(
                                       label: Text(
                                         _useCustomTipAmount
-                                            ? '£${_customTipAmount.toStringAsFixed(2)}'
+                                            ? _formatPound(_customTipAmount)
                                             : 'Custom £',
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
@@ -1591,7 +1916,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                               ),
                             ),
                             Text(
-                              'Total: £${_grandTotal.toStringAsFixed(2)}',
+                              'Total: ${_formatPound(_grandTotal)}',
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
@@ -1668,7 +1993,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    '£${total.toStringAsFixed(2)}',
+                                    _formatPound(total),
                                     style: TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w900,
@@ -1777,6 +2102,86 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiveQrScannerPage extends StatefulWidget {
+  const _LiveQrScannerPage();
+
+  @override
+  State<_LiveQrScannerPage> createState() => _LiveQrScannerPageState();
+}
+
+class _LiveQrScannerPageState extends State<_LiveQrScannerPage> {
+  final MobileScannerController _controller = MobileScannerController();
+  bool _handled = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onDetect(BarcodeCapture capture) {
+    if (_handled) return;
+    for (final barcode in capture.barcodes) {
+      final raw = barcode.rawValue;
+      if (raw == null || raw.isEmpty) continue;
+      final cleaned = raw.trim().toUpperCase();
+      final code = cleaned.startsWith('QUIDSPLIT_LIVE:')
+          ? cleaned.replaceFirst('QUIDSPLIT_LIVE:', '').trim()
+          : RegExp(r'\b[A-Z0-9]{6}\b').firstMatch(cleaned)?.group(0);
+
+      if (code != null && code.length == 6) {
+        _handled = true;
+        Navigator.pop(context, code);
+        return;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        title: const Text(
+          'Scan Table QR',
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        ),
+        backgroundColor: const Color(0xFF0F172A),
+        iconTheme: const IconThemeData(color: Colors.white),
+      ),
+      body: Stack(
+        children: [
+          MobileScanner(
+            controller: _controller,
+            onDetect: _onDetect,
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.7),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Text(
+                'Point your camera at the host\'s QuidSplit table QR code.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

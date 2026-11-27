@@ -43,14 +43,37 @@ class ReceiptParserService {
     script: TextRecognitionScript.latin,
   );
 
-  static const List<String> _summaryStopKeywords = [
+  static const List<String> _subtotalKeywords = [
     'subtotal',
     'sub-total',
     'sub total',
+  ];
+
+  static const List<String> _finalTotalKeywords = [
     'total',
     'amount due',
     'balance due',
     'to pay',
+    'suma',
+    'razem',
+  ];
+
+  static const List<String> _discountKeywords = [
+    'discount',
+    'saving',
+    'savings',
+    'clubcard',
+    'nectar',
+    'voucher',
+    'promo',
+    'coupon',
+    'offer',
+    'meal deal',
+    'reduction',
+    'rabat',
+    'znizka',
+    'promocja',
+    'upust',
   ];
 
   static const List<String> _ignoredKeywords = [
@@ -69,8 +92,6 @@ class ReceiptParserService {
     'tender',
     'paid',
     'payment',
-    'discount',
-    'saving',
     'auth code',
     'merchant',
     'receipt',
@@ -102,11 +123,12 @@ class ReceiptParserService {
     final List<String> reconstructedRows = _reconstructVisualRows(recognizedText);
     final List<ParsedReceiptItem> items = [];
     double? detectedServiceCharge;
-    bool reachedSummary = false;
+    bool reachedSubtotal = false;
+    bool reachedFinalTotal = false;
     String? pendingItemName;
 
     final RegExp priceAtEndRegex = RegExp(
-      r'(?:£|\$|€|GBP)?\s*(-?\d+[.,]\d{2})\s*[A-Za-z\*]?$',
+      r'([-−–—])?\s*\(?\s*(?:£|\$|€|GBP|PLN|zł|zl)?\s*([-−–—])?\s*(\d+[.,]\d{2})\s*\)?\s*([-−–—]|CR|cr)?\s*[A-Za-z\*]?$',
     );
 
     for (final String rawRow in reconstructedRows) {
@@ -115,7 +137,7 @@ class ReceiptParserService {
 
       final Match? match = priceAtEndRegex.firstMatch(row);
       if (match == null) {
-        if (!reachedSummary) {
+        if (!reachedSubtotal && !reachedFinalTotal) {
           final String candidate = _cleanItemName(row);
           final int candidateLetters =
               RegExp(r'[a-zA-Z]').allMatches(candidate).length;
@@ -133,12 +155,18 @@ class ReceiptParserService {
         continue;
       }
 
-      final String rawPrice = match.group(1)!.replaceAll(',', '.');
-      final double? price = double.tryParse(rawPrice);
-      if (price == null || price <= 0) {
+      final String rawPrice = match.group(3)!.replaceAll(',', '.');
+      final double? parsedMagnitude = double.tryParse(rawPrice);
+      if (parsedMagnitude == null || parsedMagnitude == 0) {
         pendingItemName = null;
         continue;
       }
+
+      final String matchedSegment = match.group(0) ?? '';
+      final bool hasNegativeMarker = match.group(1) != null ||
+          match.group(2) != null ||
+          match.group(4) != null ||
+          (matchedSegment.contains('(') && matchedSegment.contains(')'));
 
       String itemName = row.substring(0, match.start).trim();
       itemName = _cleanItemName(itemName);
@@ -157,24 +185,39 @@ class ReceiptParserService {
       final String normalizedName = _normalizeOcrText(itemName);
 
       if (_matchesAnyKeyword(normalizedName, _serviceChargeKeywords)) {
-        detectedServiceCharge ??= price;
+        detectedServiceCharge ??= parsedMagnitude.abs();
         continue;
       }
 
-      if (_matchesAnyKeyword(normalizedName, _summaryStopKeywords)) {
-        reachedSummary = true;
+      if (_matchesAnyKeyword(normalizedName, _subtotalKeywords)) {
+        reachedSubtotal = true;
         continue;
       }
 
-      if (reachedSummary) {
+      if (_matchesAnyKeyword(normalizedName, _finalTotalKeywords)) {
+        reachedFinalTotal = true;
         continue;
       }
 
-      if (_matchesAnyKeyword(normalizedName, _ignoredKeywords)) {
+      if (reachedFinalTotal) {
         continue;
       }
 
-      items.add(ParsedReceiptItem(name: itemName, price: price));
+      final bool isDiscount = hasNegativeMarker ||
+          _matchesAnyKeyword(normalizedName, _discountKeywords);
+
+      if (reachedSubtotal && !isDiscount) {
+        continue;
+      }
+
+      if (!isDiscount && _matchesAnyKeyword(normalizedName, _ignoredKeywords)) {
+        continue;
+      }
+
+      final double finalPrice =
+          isDiscount ? -parsedMagnitude.abs() : parsedMagnitude.abs();
+
+      items.add(ParsedReceiptItem(name: itemName, price: finalPrice));
     }
 
     return ReceiptParseResult(
@@ -317,6 +360,9 @@ class ReceiptParserService {
         .replaceAll('1', 'i')
         .replaceAll('5', 's')
         .replaceAll('8', 'b')
+        .replaceAll('ż', 'z')
+        .replaceAll('ź', 'z')
+        .replaceAll('ń', 'n')
         .replaceAll(RegExp(r'[^a-z\s\-]'), ' ')
         .replaceAll(RegExp(r'\s{2,}'), ' ')
         .trim();

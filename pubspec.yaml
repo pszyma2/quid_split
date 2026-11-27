@@ -2,7 +2,7 @@ name: quid_split
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.0.0+2
+version: 1.0.0+3
 
 environment:
   sdk: ^3.13.0
@@ -13,6 +13,7 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   qr_flutter: ^4.1.0
+  mobile_scanner: ^7.5.0
   share_plus: ^13.3.1
   http: ^1.6.0
   firebase_core: ^5.1.0
