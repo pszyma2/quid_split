@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/auth_service.dart';
+import '../services/region_service.dart';
 import '../widgets/support_banner.dart';
 import 'welcome_screen.dart';
 import 'bank_details_screen.dart';
@@ -68,6 +69,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$type copied to clipboard')),
+    );
+  }
+
+  void _showRegionPicker() {
+    final current = RegionService.instance.region;
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Select Region & Currency',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...AppRegion.values.map((region) {
+                final bool isSelected = region == current;
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  leading: Text(
+                    region.flag,
+                    style: const TextStyle(fontSize: 26),
+                  ),
+                  title: Text(
+                    region.displayName,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: isSelected
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFF0F172A),
+                    ),
+                  ),
+                  trailing: isSelected
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          color: Color(0xFF10B981),
+                        )
+                      : null,
+                  onTap: () async {
+                    await RegionService.instance.setRegion(region);
+                    if (sheetContext.mounted) {
+                      Navigator.pop(sheetContext);
+                    }
+                  },
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -145,6 +210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     const Color amberAccent = Color(0xFFF59E0B);
     const Color emeraldAccent = Color(0xFF10B981);
     const Color studioBlueAccent = Color(0xFF0284C7);
+    const Color purpleAccent = Color(0xFF8B5CF6);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -228,7 +294,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         style: TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                     ),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 24),
+                    ListenableBuilder(
+                      listenable: RegionService.instance,
+                      builder: (context, _) {
+                        final region = RegionService.instance.region;
+                        return InkWell(
+                          onTap: _showRegionPicker,
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: _glowCardDecoration(purpleAccent),
+                            child: Row(
+                              children: [
+                                Text(
+                                  region.flag,
+                                  style: const TextStyle(fontSize: 28),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Region & Currency',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                      Text(
+                                        region.displayName,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_right, color: Colors.grey),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 16),
                     InkWell(
                       onTap: () {
                         Navigator.push(

@@ -10,6 +10,7 @@ import '../models/quick_split_bill.dart';
 import '../services/live_bill_service.dart';
 import '../services/quick_split_service.dart';
 import '../services/receipt_parser_service.dart';
+import '../services/region_service.dart';
 
 class LiveBillScreen extends StatefulWidget {
   final String sessionCode;
@@ -46,20 +47,127 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
     super.dispose();
   }
 
-  String _formatPound(double amount) {
-    if (amount.abs() < 0.005) {
-      return '£0.00';
+  String _formatAmount(LiveBillSession session, double amount) {
+    return RegionService.instance.formatAmount(
+      amount,
+      currencyCodeOverride: session.currencyCode,
+    );
+  }
+
+  String _currencySymbol(LiveBillSession session) {
+    switch (session.currencyCode.toUpperCase()) {
+      case 'PLN':
+        return 'zł';
+      case 'EUR':
+        return '€';
+      case 'GBP':
+      default:
+        return '£';
     }
-    if (amount < 0) {
-      return '-£${amount.abs().toStringAsFixed(2)}';
-    }
-    return '£${amount.toStringAsFixed(2)}';
+  }
+
+  String _formatBlikPhone(String phone) {
+    final clean = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    if (clean.length != 9) return phone;
+    return '${clean.substring(0, 3)} ${clean.substring(3, 6)} ${clean.substring(6, 9)}';
+  }
+
+  String _buildEpcQrPayload(LiveBillSession session, {double? amount}) {
+    final cleanIban =
+        session.hostIban.replaceAll(RegExp(r'\s+'), '').toUpperCase();
+    final holder = session.hostIbanName.trim().isNotEmpty
+        ? session.hostIbanName.trim()
+        : session.hostName;
+    final amountLine = (amount != null && amount > 0)
+        ? 'EUR${amount.toStringAsFixed(2)}'
+        : '';
+    final ref = 'QuidSplit ${session.title}';
+    return [
+      'BCD',
+      '002',
+      '1',
+      'SCT',
+      '',
+      holder,
+      cleanIban,
+      amountLine,
+      '',
+      '',
+      ref,
+    ].join('\n');
   }
 
   void _showError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
+    );
+  }
+
+  void _showCurrencyPicker(LiveBillSession session) {
+    const currencies = [
+      ('GBP', '🇬🇧', 'British Pound (£)'),
+      ('PLN', '🇵🇱', 'Polski Złoty (zł)'),
+      ('EUR', '🇪🇺', 'Euro (€)'),
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Table Currency',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  color: _darkColor,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...currencies.map((entry) {
+                final String code = entry.$1;
+                final String flag = entry.$2;
+                final String label = entry.$3;
+                final bool isSelected =
+                    session.currencyCode.toUpperCase() == code;
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  leading: Text(flag, style: const TextStyle(fontSize: 24)),
+                  title: Text(
+                    label,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: isSelected ? _primaryColor : _darkColor,
+                    ),
+                  ),
+                  trailing: isSelected
+                      ? Icon(Icons.check_circle_rounded, color: _primaryColor)
+                      : null,
+                  onTap: () async {
+                    Navigator.pop(sheetContext);
+                    try {
+                      await _liveBillService.updateCurrency(
+                        code: session.code,
+                        currencyCode: code,
+                      );
+                    } catch (e) {
+                      _showError('Could not update currency: $e');
+                    }
+                  },
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -110,15 +218,18 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
     final String displaySort = cleanSort.length >= 6
         ? '${cleanSort.substring(0, 2)}-${cleanSort.substring(2, 4)}-${cleanSort.substring(4, 6)}'
         : session.hostSortCode;
-    final bool hasBankDetails =
+    final bool hasUkBank =
         session.hostSortCode.isNotEmpty || session.hostAccountNumber.isNotEmpty;
+    final bool hasBlik = session.hostBlikPhone.isNotEmpty;
+    final bool hasPlAcc = session.hostPlAccountNumber.isNotEmpty;
+    final bool hasIban = session.hostIban.isNotEmpty;
 
     final StringBuffer sb = StringBuffer();
     sb.writeln('QuidSplit Live — ${session.title} (Code: ${session.code})');
 
     if (focusTransfer != null) {
       sb.writeln(
-        'Transfer: ${focusTransfer.from} owes ${focusTransfer.to} ${_formatPound(focusTransfer.amount)}',
+        'Transfer: ${focusTransfer.from} owes ${focusTransfer.to} ${_formatAmount(session, focusTransfer.amount)}',
       );
       sb.writeln('\nItems breakdown for ${focusTransfer.from}:');
       for (final item in session.items) {
@@ -128,24 +239,30 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
           final String splitNote = item.assignedTo.length > 1
               ? ' (1/${item.assignedTo.length})'
               : '';
-          sb.writeln('- ${item.name}$splitNote: ${_formatPound(share)}');
+          sb.writeln('- ${item.name}$splitNote: ${_formatAmount(session, share)}');
         }
       }
       final double tipShare = _personTipShare(session, focusTransfer.from);
       if (tipShare > 0) {
-        sb.writeln('- Tip / Service charge share: ${_formatPound(tipShare)}');
+        sb.writeln(
+          '- Tip / Service charge share: ${_formatAmount(session, tipShare)}',
+        );
       }
       final double paidByPerson =
           _personPaidOutOfPocket(session, focusTransfer.from);
       if (paidByPerson != 0) {
-        sb.writeln('- Paid out of pocket: ${_formatPound(paidByPerson)}');
+        sb.writeln(
+          '- Paid out of pocket: ${_formatAmount(session, paidByPerson)}',
+        );
       }
     } else {
       final transfers = session.calculateSettlements();
       if (transfers.isNotEmpty) {
         sb.writeln('\nWho owes whom:');
         for (final t in transfers) {
-          sb.writeln('- ${t.from} → ${t.to}: ${_formatPound(t.amount)}');
+          sb.writeln(
+            '- ${t.from} → ${t.to}: ${_formatAmount(session, t.amount)}',
+          );
         }
       }
       sb.writeln('\nPaid vs. Share:');
@@ -153,7 +270,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
         final double paid = _personPaidOutOfPocket(session, person);
         final double share = _personConsumedTotal(session, person);
         sb.writeln(
-          '- $person: Paid ${_formatPound(paid)} | Share ${_formatPound(share)}',
+          '- $person: Paid ${_formatAmount(session, paid)} | Share ${_formatAmount(session, share)}',
         );
       }
     }
@@ -161,7 +278,19 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
     if (session.hostPaymentLink.isNotEmpty) {
       sb.writeln('\nPay ${session.hostName} online: ${session.hostPaymentLink}');
     }
-    if (hasBankDetails) {
+    if (hasBlik) {
+      sb.writeln('BLIK na telefon: ${_formatBlikPhone(session.hostBlikPhone)}');
+    }
+    if (hasPlAcc) {
+      sb.writeln('NRB: ${session.hostPlAccountNumber}');
+    }
+    if (hasIban) {
+      if (session.hostIbanName.isNotEmpty) {
+        sb.writeln('Recipient: ${session.hostIbanName}');
+      }
+      sb.writeln('IBAN: ${session.hostIban}');
+    }
+    if (hasUkBank) {
       if (displaySort.isNotEmpty) sb.writeln('Sort Code: $displaySort');
       if (session.hostAccountNumber.isNotEmpty) {
         sb.writeln('Account: ${session.hostAccountNumber}');
@@ -169,6 +298,241 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
     }
 
     return sb.toString().trim();
+  }
+
+  Widget _buildHostBankDetailsBox(
+    LiveBillSession session, {
+    double? transferAmount,
+  }) {
+    final String cleanSort =
+        session.hostSortCode.replaceAll(RegExp(r'[^0-9]'), '');
+    final String displaySort = cleanSort.length >= 6
+        ? '${cleanSort.substring(0, 2)}-${cleanSort.substring(2, 4)}-${cleanSort.substring(4, 6)}'
+        : session.hostSortCode;
+    final bool hasUkBank =
+        session.hostSortCode.isNotEmpty || session.hostAccountNumber.isNotEmpty;
+    final bool hasBlik = session.hostBlikPhone.isNotEmpty;
+    final bool hasPlAcc = session.hostPlAccountNumber.isNotEmpty;
+    final bool hasIban = session.hostIban.isNotEmpty;
+
+    if (!hasUkBank && !hasBlik && !hasPlAcc && !hasIban) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      children: [
+        if (hasBlik) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _primaryColor.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _primaryColor.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  'BLIK na telefon',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: _primaryColor,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _formatBlikPhone(session.hostBlikPhone),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: _darkColor,
+                    letterSpacing: 1.0,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Clipboard.setData(
+                          ClipboardData(text: session.hostBlikPhone),
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('BLIK phone number copied!'),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.copy, size: 15),
+                      label: const Text('Copy Phone'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _darkColor,
+                        side: BorderSide(color: _darkColor),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                      ),
+                    ),
+                    if (transferAmount != null && transferAmount > 0)
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          final formatted = transferAmount
+                              .toStringAsFixed(2)
+                              .replaceAll('.', ',');
+                          Clipboard.setData(ClipboardData(text: formatted));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Amount copied!')),
+                          );
+                        },
+                        icon: const Icon(Icons.copy, size: 15),
+                        label: const Text('Copy Amount'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _darkColor,
+                          side: BorderSide(color: _darkColor),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (hasPlAcc) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _bgColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade300),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  'NRB: ${session.hostPlAccountNumber}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    color: _darkColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (hasIban) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _bgColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade300),
+            ),
+            child: Column(
+              children: [
+                if (session.hostPaymentLink.isEmpty) ...[
+                  const Text(
+                    'SEPA Bank Transfer QR (EPC)',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: 160,
+                    height: 160,
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: QrImageView(
+                        data: _buildEpcQrPayload(
+                          session,
+                          amount: transferAmount,
+                        ),
+                        eyeStyle: QrEyeStyle(
+                          eyeShape: QrEyeShape.square,
+                          color: _darkColor,
+                        ),
+                        dataModuleStyle: QrDataModuleStyle(
+                          dataModuleShape: QrDataModuleShape.square,
+                          color: _darkColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (session.hostIbanName.isNotEmpty)
+                  Text(
+                    session.hostIbanName,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: _darkColor,
+                    ),
+                  ),
+                Text(
+                  'IBAN: ${session.hostIban}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    color: _darkColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (hasUkBank) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _bgColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade300),
+            ),
+            child: Column(
+              children: [
+                if (displaySort.isNotEmpty)
+                  Text(
+                    'Sort Code: $displaySort',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: _darkColor,
+                    ),
+                  ),
+                if (session.hostAccountNumber.isNotEmpty)
+                  Text(
+                    'Account: ${session.hostAccountNumber}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: _darkColor,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
   }
 
   Future<void> _saveLiveBillToHistory(LiveBillSession session) async {
@@ -357,13 +721,6 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
   }
 
   void _showHostPaymentQrDialog(LiveBillSession session) {
-    final String cleanSort =
-        session.hostSortCode.replaceAll(RegExp(r'[^0-9]'), '');
-    final String displaySort = cleanSort.length >= 6
-        ? '${cleanSort.substring(0, 2)}-${cleanSort.substring(2, 4)}-${cleanSort.substring(4, 6)}'
-        : session.hostSortCode;
-    final bool hasBankDetails =
-        session.hostSortCode.isNotEmpty || session.hostAccountNumber.isNotEmpty;
     final String shareText = _buildFullSettlementShareText(session);
 
     showDialog(
@@ -419,44 +776,8 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                     color: _darkColor,
                   ),
                 ),
-              ] else
-                const Text(
-                  'No payment link set on host profile.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-                ),
-              if (hasBankDetails) ...[
-                const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _bgColor,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade300),
-                  ),
-                  child: Column(
-                    children: [
-                      if (displaySort.isNotEmpty)
-                        Text(
-                          'Sort Code: $displaySort',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: _darkColor,
-                          ),
-                        ),
-                      if (session.hostAccountNumber.isNotEmpty)
-                        Text(
-                          'Account: ${session.hostAccountNumber}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: _darkColor,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
               ],
+              _buildHostBankDetailsBox(session),
               const SizedBox(height: 14),
               Container(
                 width: double.infinity,
@@ -496,7 +817,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                               ),
                             ),
                             Text(
-                              'Paid ${_formatPound(paid)} • Share ${_formatPound(share)}',
+                              'Paid ${_formatAmount(session, paid)} • Share ${_formatAmount(session, share)}',
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: Color(0xFF475569),
@@ -795,6 +1116,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
         : (session.people.contains(widget.myName)
             ? widget.myName
             : session.hostName);
+    final String symbol = _currencySymbol(session);
 
     showDialog(
       context: context,
@@ -822,9 +1144,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                     decimal: true,
                     signed: true,
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Price (£) — use minus for discount',
-                    prefixIcon: Icon(Icons.currency_pound),
+                  decoration: InputDecoration(
+                    labelText: 'Price ($symbol) — use minus for discount',
+                    prefixText: '$symbol ',
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -935,6 +1257,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
           ? session.customTipAmount.toStringAsFixed(2)
           : '',
     );
+    final String symbol = _currencySymbol(session);
 
     showDialog(
       context: context,
@@ -945,9 +1268,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
           controller: controller,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Amount (£)',
-            prefixIcon: Icon(Icons.currency_pound),
+          decoration: InputDecoration(
+            labelText: 'Amount ($symbol)',
+            prefixText: '$symbol ',
           ),
         ),
         actions: [
@@ -993,13 +1316,6 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
     LiveBillSession session,
     LiveBillTransfer transfer,
   ) {
-    final String cleanSort =
-        session.hostSortCode.replaceAll(RegExp(r'[^0-9]'), '');
-    final String displaySort = cleanSort.length >= 6
-        ? '${cleanSort.substring(0, 2)}-${cleanSort.substring(2, 4)}-${cleanSort.substring(4, 6)}'
-        : session.hostSortCode;
-    final bool hasBankDetails =
-        session.hostSortCode.isNotEmpty || session.hostAccountNumber.isNotEmpty;
     final String shareText = _buildFullSettlementShareText(
       session,
       focusTransfer: transfer,
@@ -1028,7 +1344,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                _formatPound(transfer.amount),
+                _formatAmount(session, transfer.amount),
                 style: TextStyle(
                   fontSize: 34,
                   fontWeight: FontWeight.w900,
@@ -1072,7 +1388,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                               ),
                             ),
                             Text(
-                              _formatPound(share),
+                              _formatAmount(session, share),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
@@ -1096,7 +1412,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                             ),
                           ),
                           Text(
-                            _formatPound(tipShare),
+                            _formatAmount(session, tipShare),
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
@@ -1118,7 +1434,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                             ),
                           ),
                           Text(
-                            '-${_formatPound(paidOutOfPocket)}',
+                            '-${_formatAmount(session, paidOutOfPocket)}',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
@@ -1162,38 +1478,10 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   ),
                 ),
               ],
-              if (hasBankDetails) ...[
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _bgColor,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade300),
-                  ),
-                  child: Column(
-                    children: [
-                      if (displaySort.isNotEmpty)
-                        Text(
-                          'Sort Code: $displaySort',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: _darkColor,
-                          ),
-                        ),
-                      if (session.hostAccountNumber.isNotEmpty)
-                        Text(
-                          'Account: ${session.hostAccountNumber}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: _darkColor,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+              _buildHostBankDetailsBox(
+                session,
+                transferAmount: transfer.amount,
+              ),
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
@@ -1385,6 +1673,29 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
             iconTheme: const IconThemeData(color: Colors.white),
             elevation: 0,
             actions: [
+              if (isHost && !session.isClosed)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 10, 4, 10),
+                  child: TextButton(
+                    onPressed: () => _showCurrencyPicker(session),
+                    style: TextButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.2),
+                      foregroundColor: Colors.white,
+                      minimumSize: Size.zero,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: Text(
+                      session.currencyCode.toUpperCase(),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(0, 10, 8, 10),
                 child: TextButton.icon(
@@ -1650,7 +1961,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'Unassigned items: ${_formatPound(session.unassignedTotal)} — tap names below each item.',
+                                  'Unassigned items: ${_formatAmount(session, session.unassignedTotal)} — tap names below each item.',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -1759,7 +2070,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                           ),
                                           const SizedBox(width: 8),
                                           Text(
-                                            _formatPound(item.price),
+                                            _formatAmount(session, item.price),
                                             style: TextStyle(
                                               fontSize: 17,
                                               fontWeight: FontWeight.w900,
@@ -1897,7 +2208,10 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                           ),
                                         ),
                                         Text(
-                                          _formatPound(session.totalTip),
+                                          _formatAmount(
+                                            session,
+                                            session.totalTip,
+                                          ),
                                           style: TextStyle(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w800,
@@ -1917,10 +2231,11 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                         ChoiceChip(
                                           label: Text(
                                             session.useCustomTipAmount
-                                                ? _formatPound(
+                                                ? _formatAmount(
+                                                    session,
                                                     session.customTipAmount,
                                                   )
-                                                : 'Custom £',
+                                                : 'Custom ${_currencySymbol(session)}',
                                             style: TextStyle(
                                               fontWeight: FontWeight.bold,
                                               color: session.useCustomTipAmount
@@ -1953,7 +2268,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                 ),
                               ),
                               Text(
-                                'Total: ${_formatPound(session.grandTotal)}',
+                                'Total: ${_formatAmount(session, session.grandTotal)}',
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
@@ -2046,7 +2361,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        _formatPound(transfer.amount),
+                                        _formatAmount(session, transfer.amount),
                                         style: TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.w900,
@@ -2135,7 +2450,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                               ),
                                             ),
                                             Text(
-                                              'Paid ${_formatPound(paid)} • Share ${_formatPound(share)}',
+                                              'Paid ${_formatAmount(session, paid)} • Share ${_formatAmount(session, share)}',
                                               style: const TextStyle(
                                                 fontSize: 12,
                                                 color: Color(0xFF475569),

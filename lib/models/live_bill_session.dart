@@ -78,10 +78,16 @@ class LiveBillTransfer {
 class LiveBillSession {
   final String code;
   final String title;
+  final String currencyCode;
+  final String regionCode;
   final String hostUid;
   final String hostName;
   final String hostSortCode;
   final String hostAccountNumber;
+  final String hostBlikPhone;
+  final String hostPlAccountNumber;
+  final String hostIban;
+  final String hostIbanName;
   final String hostPaymentLink;
   final List<String> people;
   final List<String> settledTransferKeys;
@@ -97,10 +103,16 @@ class LiveBillSession {
   const LiveBillSession({
     required this.code,
     required this.title,
+    this.currencyCode = 'GBP',
+    this.regionCode = 'UK',
     required this.hostUid,
     required this.hostName,
     required this.hostSortCode,
     required this.hostAccountNumber,
+    this.hostBlikPhone = '',
+    this.hostPlAccountNumber = '',
+    this.hostIban = '',
+    this.hostIbanName = '',
     required this.hostPaymentLink,
     required this.people,
     required this.settledTransferKeys,
@@ -253,10 +265,16 @@ class LiveBillSession {
     return {
       'code': code,
       'title': title,
+      'currencyCode': currencyCode,
+      'regionCode': regionCode,
       'hostUid': hostUid,
       'hostName': hostName,
       'hostSortCode': hostSortCode,
       'hostAccountNumber': hostAccountNumber,
+      'hostBlikPhone': hostBlikPhone,
+      'hostPlAccountNumber': hostPlAccountNumber,
+      'hostIban': hostIban,
+      'hostIbanName': hostIbanName,
       'hostPaymentLink': hostPaymentLink,
       'people': people,
       'settledTransferKeys': settledTransferKeys,
@@ -280,10 +298,16 @@ class LiveBillSession {
     return LiveBillSession(
       code: (data['code'] ?? doc.id).toString(),
       title: (data['title'] ?? 'Live Bill').toString(),
+      currencyCode: (data['currencyCode'] ?? 'GBP').toString(),
+      regionCode: (data['regionCode'] ?? 'UK').toString(),
       hostUid: (data['hostUid'] ?? '').toString(),
       hostName: parsedHostName,
       hostSortCode: (data['hostSortCode'] ?? '').toString(),
       hostAccountNumber: (data['hostAccountNumber'] ?? '').toString(),
+      hostBlikPhone: (data['hostBlikPhone'] ?? '').toString(),
+      hostPlAccountNumber: (data['hostPlAccountNumber'] ?? '').toString(),
+      hostIban: (data['hostIban'] ?? '').toString(),
+      hostIbanName: (data['hostIbanName'] ?? '').toString(),
       hostPaymentLink: (data['hostPaymentLink'] ?? '').toString(),
       people: (data['people'] as List<dynamic>? ?? const [])
           .map((e) => e.toString())

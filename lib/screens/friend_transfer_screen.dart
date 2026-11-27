@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../services/region_service.dart';
 
 class FriendTransferScreen extends StatefulWidget {
   final String? currentUserId;
@@ -26,9 +28,15 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
   String? _errorMessage;
   String? _generatedQrPayload;
   String? _generatedAmountText;
+  String? _generatedCurrencyCode;
+  bool _isEpcQr = false;
 
   String _savedPaymentLink = '';
   String _savedProvider = '';
+  String _savedBlikPhone = '';
+  String _savedIban = '';
+  String _savedIbanName = '';
+  String _savedDisplayName = '';
 
   String? get _resolvedUserId {
     final authUid = FirebaseAuth.instance.currentUser?.uid;
@@ -42,7 +50,12 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
   @override
   void initState() {
     super.initState();
+    RegionService.instance.addListener(_onRegionChanged);
     _loadUserTransferData();
+  }
+
+  void _onRegionChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadUserTransferData() async {
@@ -60,14 +73,22 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     try {
       final doc = await _firestore.collection('users').doc(uid).get();
       if (doc.exists) {
-        final data = doc.data() ?? <String, dynamic>{};
+        final data = doc.data() ?? {};
         final link = (data['paymentLink'] ?? '').toString().trim();
         final provider = (data['paymentProvider'] ?? '').toString().trim();
+        final blik = (data['blikPhone'] ?? '').toString().trim();
+        final iban = (data['iban'] ?? '').toString().trim();
+        final ibanName = (data['ibanName'] ?? '').toString().trim();
+        final displayName = (data['displayName'] ?? '').toString().trim();
 
         if (mounted) {
           setState(() {
             _savedPaymentLink = link;
             _savedProvider = provider;
+            _savedBlikPhone = blik;
+            _savedIban = iban;
+            _savedIbanName = ibanName;
+            _savedDisplayName = displayName;
           });
         }
       }
@@ -84,6 +105,12 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     }
   }
 
+  String _formatBlikPhone(String phone) {
+    final clean = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    if (clean.length != 9) return phone;
+    return '${clean.substring(0, 3)} ${clean.substring(3, 6)} ${clean.substring(6, 9)}';
+  }
+
   String _buildQrLink(String baseLink, double amount) {
     final cleanLink = baseLink.endsWith('/')
         ? baseLink.substring(0, baseLink.length - 1)
@@ -97,12 +124,34 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     return cleanLink;
   }
 
+  String _buildEpcQrPayload(double amount) {
+    final cleanIban = _savedIban.replaceAll(RegExp(r'\s+'), '').toUpperCase();
+    final holder = _savedIbanName.isNotEmpty
+        ? _savedIbanName
+        : (_savedDisplayName.isNotEmpty ? _savedDisplayName : 'QuidSplit User');
+    return [
+      'BCD',
+      '002',
+      '1',
+      'SCT',
+      '',
+      holder,
+      cleanIban,
+      'EUR${amount.toStringAsFixed(2)}',
+      '',
+      '',
+      'QuidSplit Transfer',
+    ].join('\n');
+  }
+
   Future<void> _validateAndGenerate() async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
       _generatedQrPayload = null;
       _generatedAmountText = null;
+      _generatedCurrencyCode = null;
+      _isEpcQr = false;
     });
 
     final uid = _resolvedUserId;
@@ -114,10 +163,15 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
       return;
     }
 
-    if (_savedPaymentLink.isEmpty) {
+    final region = RegionService.instance.region;
+    final currencyCode = RegionService.instance.currencyCode;
+    final bool useEpcForEu = region == AppRegion.eu && _savedIban.isNotEmpty;
+    final bool hasBlikForPl = region == AppRegion.pl && _savedBlikPhone.isNotEmpty;
+
+    if (_savedPaymentLink.isEmpty && !useEpcForEu && !hasBlikForPl) {
       setState(() {
         _errorMessage =
-            'No payment link found. Add your Revolut, Starling, Monzo or PayPal link in Profile & Settings -> Bank Details.';
+            'No payment details found. Add your payment link, BLIK phone or IBAN in Profile & Settings -> Bank Details.';
         _isLoading = false;
       });
       return;
@@ -142,7 +196,23 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     }
 
     try {
-      final qrLink = _buildQrLink(_savedPaymentLink, amount);
+      final String payload;
+      final bool isEpc;
+      final String providerLabel;
+
+      if (useEpcForEu && _savedPaymentLink.isEmpty) {
+        payload = _buildEpcQrPayload(amount);
+        isEpc = true;
+        providerLabel = 'SEPA EPC QR';
+      } else if (_savedPaymentLink.isNotEmpty) {
+        payload = _buildQrLink(_savedPaymentLink, amount);
+        isEpc = false;
+        providerLabel = _savedProvider.isNotEmpty ? _savedProvider : 'Payment Link';
+      } else {
+        payload = 'BLIK:${_savedBlikPhone.replaceAll(RegExp(r'[^0-9]'), '')}:$amount';
+        isEpc = false;
+        providerLabel = 'BLIK';
+      }
 
       await _firestore
           .collection('users')
@@ -150,14 +220,20 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
           .collection('friend_transfers')
           .add({
         'amount': amount,
-        'provider': _savedProvider,
-        'link': qrLink,
+        'currency': currencyCode,
+        'provider': providerLabel,
+        'link': payload,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
       setState(() {
-        _generatedQrPayload = qrLink;
-        _generatedAmountText = '£${amount.toStringAsFixed(2)}';
+        _generatedQrPayload = payload;
+        _generatedAmountText = RegionService.instance.formatAmount(
+          amount,
+          currencyCodeOverride: currencyCode,
+        );
+        _generatedCurrencyCode = currencyCode;
+        _isEpcQr = isEpc;
         _isLoading = false;
       });
     } catch (e) {
@@ -170,18 +246,34 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
 
   @override
   void dispose() {
+    RegionService.instance.removeListener(_onRegionChanged);
     _amountController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final region = RegionService.instance.region;
+    final symbol = RegionService.instance.currencySymbol;
+    final hasBlik = region == AppRegion.pl && _savedBlikPhone.isNotEmpty;
+
+    String activeLabel = 'No payment details set';
+    if (_savedPaymentLink.isNotEmpty) {
+      activeLabel = _savedProvider.isNotEmpty
+          ? 'Active link: $_savedProvider'
+          : 'Active payment link';
+    } else if (region == AppRegion.eu && _savedIban.isNotEmpty) {
+      activeLabel = 'Active SEPA IBAN (EPC QR)';
+    } else if (hasBlik) {
+      activeLabel = 'Active BLIK: ${_formatBlikPhone(_savedBlikPhone)}';
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text(
-          'Friend Transfer',
-          style: TextStyle(
+        title: Text(
+          'Friend Transfer (${region.code})',
+          style: const TextStyle(
             fontWeight: FontWeight.bold,
             color: Colors.white,
           ),
@@ -241,7 +333,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Direct transfer via your saved payment link. No limits, no fees.',
+                      'Direct transfer via your saved payment details. No limits, no fees.',
                       style: TextStyle(
                         fontSize: 14,
                         color: Color(0xFF64748B),
@@ -264,17 +356,16 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            _savedProvider.isNotEmpty
-                                ? 'Active link: $_savedProvider'
-                                : (_savedPaymentLink.isNotEmpty
-                                    ? 'Active payment link'
-                                    : 'No payment link set'),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF0F172A),
+                          Expanded(
+                            child: Text(
+                              activeLabel,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0F172A),
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
                             'Unlimited',
                             style: TextStyle(
@@ -293,9 +384,9 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                           decimal: true,
                         ),
                         decoration: InputDecoration(
-                          labelText: 'Amount (£)',
+                          labelText: 'Amount ($symbol)',
                           hintText: '25.00',
-                          prefixIcon: const Icon(Icons.currency_pound),
+                          prefixText: '$symbol ',
                           filled: true,
                           fillColor: Colors.white,
                           border: OutlineInputBorder(
@@ -371,7 +462,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                       ),
                     ] else ...[
                       Container(
-                        padding: const EdgeInsets.all(32),
+                        padding: const EdgeInsets.all(28),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(24),
@@ -385,9 +476,12 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                         ),
                         child: Column(
                           children: [
-                            const Text(
-                              'Scan with Phone Camera',
-                              style: TextStyle(
+                            Text(
+                              _isEpcQr
+                                  ? 'Scan with EU Banking App (SEPA QR)'
+                                  : 'Scan with Phone Camera',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFF64748B),
@@ -417,6 +511,89 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                                 color: Color(0xFF0F172A),
                               ),
                             ),
+                            if (hasBlik) ...[
+                              const SizedBox(height: 20),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: Colors.grey.shade300),
+                                ),
+                                child: Column(
+                                  children: [
+                                    const Text(
+                                      'BLIK na telefon',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      _formatBlikPhone(_savedBlikPhone),
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      alignment: WrapAlignment.center,
+                                      children: [
+                                        OutlinedButton.icon(
+                                          onPressed: () {
+                                            Clipboard.setData(
+                                              ClipboardData(text: _savedBlikPhone),
+                                            );
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'BLIK phone number copied!',
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                          icon: const Icon(Icons.copy, size: 15),
+                                          label: const Text('Copy Phone'),
+                                        ),
+                                        OutlinedButton.icon(
+                                          onPressed: () {
+                                            final parsed = double.tryParse(
+                                              _amountController.text
+                                                  .trim()
+                                                  .replaceAll(',', '.'),
+                                            );
+                                            final cleanAmt = parsed != null
+                                                ? parsed
+                                                    .toStringAsFixed(2)
+                                                    .replaceAll('.', ',')
+                                                : (_generatedAmountText ?? '');
+                                            Clipboard.setData(
+                                              ClipboardData(text: cleanAmt),
+                                            );
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                content: Text('Amount copied!'),
+                                              ),
+                                            );
+                                          },
+                                          icon: const Icon(Icons.copy, size: 15),
+                                          label: const Text('Copy Amount'),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 20),
                             const Text(
                               '0% Commission. Instant Transfer.',
@@ -425,6 +602,16 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                                 color: Colors.green,
                               ),
                             ),
+                            if (_generatedCurrencyCode != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                'Currency: $_generatedCurrencyCode',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -434,6 +621,8 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                           setState(() {
                             _generatedQrPayload = null;
                             _generatedAmountText = null;
+                            _generatedCurrencyCode = null;
+                            _isEpcQr = false;
                             _amountController.clear();
                           });
                         },
@@ -589,6 +778,9 @@ class TransferHistoryScreen extends StatelessWidget {
                         raw is Map<String, dynamic> ? raw : {};
                     final double amount =
                         (data['amount'] as num?)?.toDouble() ?? 0.0;
+                    final String currency =
+                        (data['currency'] ?? RegionService.instance.currencyCode)
+                            .toString();
                     final String provider =
                         (data['provider'] ?? '').toString().trim();
                     final String title = provider.isNotEmpty
@@ -634,7 +826,10 @@ class TransferHistoryScreen extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              '£${amount.toStringAsFixed(2)}',
+                              RegionService.instance.formatAmount(
+                                amount,
+                                currencyCodeOverride: currency,
+                              ),
                               style: const TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w900,

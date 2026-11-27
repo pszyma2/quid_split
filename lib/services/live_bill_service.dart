@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/live_bill_session.dart';
+import 'region_service.dart';
 
 class LiveBillService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -10,6 +11,7 @@ class LiveBillService {
   static const String _collectionName = 'live_bills';
   static const String _codeChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+  
   CollectionReference<Map<String, dynamic>> get _collection =>
       _firestore.collection(_collectionName);
 
@@ -34,9 +36,15 @@ class LiveBillService {
 
   Future<String> createSession({
     required String title,
+    String? currencyCode,
+    String? regionCode,
     required String hostName,
     required String hostSortCode,
     required String hostAccountNumber,
+    String hostBlikPhone = '',
+    String hostPlAccountNumber = '',
+    String hostIban = '',
+    String hostIbanName = '',
     required String hostPaymentLink,
     required List<String> people,
     required List<LiveBillItem> items,
@@ -77,10 +85,16 @@ class LiveBillService {
     final session = LiveBillSession(
       code: code,
       title: title,
+      currencyCode: currencyCode ?? RegionService.instance.currencyCode,
+      regionCode: regionCode ?? RegionService.instance.appSuffix,
       hostUid: uid,
       hostName: hostName,
       hostSortCode: hostSortCode,
       hostAccountNumber: hostAccountNumber,
+      hostBlikPhone: hostBlikPhone,
+      hostPlAccountNumber: hostPlAccountNumber,
+      hostIban: hostIban,
+      hostIbanName: hostIbanName,
       hostPaymentLink: hostPaymentLink,
       people: normalizedPeople,
       settledTransferKeys: const [],
@@ -138,10 +152,16 @@ class LiveBillService {
       return LiveBillSession(
         code: session.code,
         title: session.title,
+        currencyCode: session.currencyCode,
+        regionCode: session.regionCode,
         hostUid: session.hostUid,
         hostName: session.hostName,
         hostSortCode: session.hostSortCode,
         hostAccountNumber: session.hostAccountNumber,
+        hostBlikPhone: session.hostBlikPhone,
+        hostPlAccountNumber: session.hostPlAccountNumber,
+        hostIban: session.hostIban,
+        hostIbanName: session.hostIbanName,
         hostPaymentLink: session.hostPaymentLink,
         people: updatedPeople,
         settledTransferKeys: session.settledTransferKeys,
@@ -155,6 +175,14 @@ class LiveBillService {
         expiresAt: session.expiresAt,
       );
     });
+  }
+
+  Future<void> updateCurrency({
+    required String code,
+    required String currencyCode,
+  }) async {
+    final docRef = _collection.doc(code.trim().toUpperCase());
+    await docRef.update({'currencyCode': currencyCode.toUpperCase()});
   }
 
   Future<void> toggleItemAssignment({

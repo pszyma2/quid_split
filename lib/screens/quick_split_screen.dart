@@ -298,14 +298,6 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
     }
   }
 
-  String? _extractTableCodeFromQr(String rawValue) {
-    final cleaned = rawValue.trim().toUpperCase();
-    if (cleaned.startsWith('QUIDSPLIT_LIVE:')) {
-      return cleaned.replaceFirst('QUIDSPLIT_LIVE:', '').trim();
-    }
-    final match = RegExp(r'\b[A-Z0-9]{6}\b').firstMatch(cleaned);
-    return match?.group(0);
-  }
 
   Future<void> _showJoinLiveDialog() async {
     final TextEditingController codeController = TextEditingController();
@@ -411,7 +403,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                           code: code,
                           personName: name,
                         );
-                        if (!mounted) return;
+                        if (!mounted || !dialogContext.mounted) return;
                         Navigator.pop(dialogContext);
                         await Navigator.push(
                           this.context,

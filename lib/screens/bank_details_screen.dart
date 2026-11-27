@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../services/region_service.dart';
 
 class BankDetailsScreen extends StatefulWidget {
   const BankDetailsScreen({super.key});
@@ -14,20 +15,47 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final TextEditingController _sortCodeController = TextEditingController();
   final TextEditingController _accountNumberController = TextEditingController();
+  final TextEditingController _blikPhoneController = TextEditingController();
+  final TextEditingController _plAccountNumberController = TextEditingController();
+  final TextEditingController _ibanController = TextEditingController();
+  final TextEditingController _ibanNameController = TextEditingController();
   final TextEditingController _paymentLinkController = TextEditingController();
 
-  final List<String> _providers = ['Revolut', 'Starling', 'Monzo', 'PayPal'];
   String _selectedProvider = 'Revolut';
 
   bool _isLoading = true;
   bool _isSaving = false;
-  bool _hasSavedDetails = false;
   bool _isEditing = false;
 
   String _savedSortCode = '';
   String _savedAccountNumber = '';
+  String _savedBlikPhone = '';
+  String _savedPlAccountNumber = '';
+  String _savedIban = '';
+  String _savedIbanName = '';
   String _savedPaymentLink = '';
   String _savedProvider = '';
+
+  AppRegion get _currentRegion => RegionService.instance.region;
+
+  List<String> get _providers {
+    if (_currentRegion == AppRegion.uk) {
+      return ['Revolut', 'Starling', 'Monzo', 'PayPal'];
+    }
+    return ['Revolut', 'PayPal'];
+  }
+
+  bool get _hasSavedDetailsForCurrentRegion {
+    if (_savedPaymentLink.isNotEmpty) return true;
+    switch (_currentRegion) {
+      case AppRegion.uk:
+        return _savedSortCode.isNotEmpty && _savedAccountNumber.isNotEmpty;
+      case AppRegion.pl:
+        return _savedBlikPhone.isNotEmpty || _savedPlAccountNumber.isNotEmpty;
+      case AppRegion.eu:
+        return _savedIban.isNotEmpty;
+    }
+  }
 
   @override
   void initState() {
@@ -70,18 +98,25 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
         final data = doc.data() as Map<String, dynamic>;
         final sc = (data['sortCode'] ?? '').toString().trim();
         final ac = (data['accountNumber'] ?? '').toString().trim();
+        final blik = (data['blikPhone'] ?? '').toString().trim();
+        final plAcc = (data['plAccountNumber'] ?? '').toString().trim();
+        final iban = (data['iban'] ?? '').toString().trim();
+        final ibanName = (data['ibanName'] ?? '').toString().trim();
         final link = (data['paymentLink'] ?? '').toString().trim();
         final provider = (data['paymentProvider'] ?? '').toString().trim();
 
-        if ((sc.isNotEmpty && ac.isNotEmpty) || link.isNotEmpty) {
-          setState(() {
-            _savedSortCode = sc;
-            _savedAccountNumber = ac;
-            _savedPaymentLink = link;
-            _savedProvider = provider.isNotEmpty ? provider : (link.isNotEmpty ? _detectProvider(link) : '');
-            _hasSavedDetails = true;
-          });
-        }
+        setState(() {
+          _savedSortCode = sc;
+          _savedAccountNumber = ac;
+          _savedBlikPhone = blik;
+          _savedPlAccountNumber = plAcc;
+          _savedIban = iban;
+          _savedIbanName = ibanName;
+          _savedPaymentLink = link;
+          _savedProvider = provider.isNotEmpty
+              ? provider
+              : (link.isNotEmpty ? _detectProvider(link) : '');
+        });
       }
     } catch (e) {
       debugPrint('Error loading bank details: $e');
@@ -94,41 +129,23 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
     setState(() {
       _sortCodeController.text = _savedSortCode;
       _accountNumberController.text = _savedAccountNumber;
+      _blikPhoneController.text = _savedBlikPhone;
+      _plAccountNumberController.text = _savedPlAccountNumber;
+      _ibanController.text = _savedIban;
+      _ibanNameController.text = _savedIbanName;
       _paymentLinkController.text = _savedPaymentLink;
-      _selectedProvider = _savedProvider.isNotEmpty ? _savedProvider : 'Revolut';
+      if (_providers.contains(_savedProvider)) {
+        _selectedProvider = _savedProvider;
+      } else {
+        _selectedProvider = 'Revolut';
+      }
       _isEditing = true;
     });
   }
 
   Future<void> _saveDetails() async {
-    final sortCode = _sortCodeController.text.trim();
-    final accountNumber = _accountNumberController.text.trim();
     String paymentLink = _paymentLinkController.text.trim();
-
-    final hasBankInput = sortCode.isNotEmpty || accountNumber.isNotEmpty;
-    final hasLinkInput = paymentLink.isNotEmpty;
-
-    if (!hasBankInput && !hasLinkInput) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter your bank details or a payment link to save.')),
-      );
-      return;
-    }
-
-    if (hasBankInput) {
-      if (sortCode.length != 6) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Sort code must be 6 digits.')),
-        );
-        return;
-      }
-      if (accountNumber.length != 8) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Account number must be 8 digits.')),
-        );
-        return;
-      }
-    }
+    final bool hasLinkInput = paymentLink.isNotEmpty;
 
     if (hasLinkInput) {
       if (!paymentLink.startsWith('http://') && !paymentLink.startsWith('https://')) {
@@ -143,42 +160,138 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
       }
     }
 
-    setState(() => _isSaving = true);
-    final user = FirebaseAuth.instance.currentUser;
+    final Map<String, dynamic> updateData = {};
 
-    try {
-      final Map<String, dynamic> updateData = {};
-      if (hasBankInput) {
+    if (_currentRegion == AppRegion.uk) {
+      final sortCode = _sortCodeController.text.trim();
+      final accountNumber = _accountNumberController.text.trim();
+      final bool hasUkInput = sortCode.isNotEmpty || accountNumber.isNotEmpty;
+
+      if (!hasUkInput && !hasLinkInput) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Enter your UK bank details or a payment link to save.')),
+        );
+        return;
+      }
+
+      if (hasUkInput) {
+        if (sortCode.length != 6) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Sort code must be 6 digits.')),
+          );
+          return;
+        }
+        if (accountNumber.length != 8) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Account number must be 8 digits.')),
+          );
+          return;
+        }
         updateData['sortCode'] = sortCode;
         updateData['accountNumber'] = accountNumber;
       } else {
         updateData['sortCode'] = FieldValue.delete();
         updateData['accountNumber'] = FieldValue.delete();
       }
+    } else if (_currentRegion == AppRegion.pl) {
+      final blikPhone = _blikPhoneController.text.trim().replaceAll(RegExp(r'[^0-9]'), '');
+      final plAccount = _plAccountNumberController.text.trim().replaceAll(RegExp(r'[^0-9]'), '');
+      final bool hasPlInput = blikPhone.isNotEmpty || plAccount.isNotEmpty;
 
-      if (hasLinkInput) {
-        updateData['paymentLink'] = paymentLink;
-        updateData['paymentProvider'] = _selectedProvider;
-      } else {
-        updateData['paymentLink'] = FieldValue.delete();
-        updateData['paymentProvider'] = FieldValue.delete();
+      if (!hasPlInput && !hasLinkInput) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Enter your BLIK phone number, account number or payment link.')),
+        );
+        return;
       }
 
+      if (blikPhone.isNotEmpty && blikPhone.length != 9) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('BLIK phone number must be 9 digits (e.g. 600123456).')),
+        );
+        return;
+      }
+
+      if (plAccount.isNotEmpty && plAccount.length != 26) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Polish account number (NRB) must be 26 digits.')),
+        );
+        return;
+      }
+
+      if (blikPhone.isNotEmpty) {
+        updateData['blikPhone'] = blikPhone;
+      } else {
+        updateData['blikPhone'] = FieldValue.delete();
+      }
+
+      if (plAccount.isNotEmpty) {
+        updateData['plAccountNumber'] = plAccount;
+      } else {
+        updateData['plAccountNumber'] = FieldValue.delete();
+      }
+    } else if (_currentRegion == AppRegion.eu) {
+      final iban = _ibanController.text.trim().replaceAll(RegExp(r'\s+'), '').toUpperCase();
+      final ibanName = _ibanNameController.text.trim();
+      final bool hasEuInput = iban.isNotEmpty;
+
+      if (!hasEuInput && !hasLinkInput) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Enter your IBAN or a payment link to save.')),
+        );
+        return;
+      }
+
+      if (hasEuInput) {
+        if (iban.length < 15 || iban.length > 34 || !RegExp(r'^[A-Z]{2}[0-9A-Z]+$').hasMatch(iban)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Enter a valid IBAN (e.g. DE89370400440532013000).')),
+          );
+          return;
+        }
+        updateData['iban'] = iban;
+        if (ibanName.isNotEmpty) {
+          updateData['ibanName'] = ibanName;
+        } else {
+          updateData['ibanName'] = FieldValue.delete();
+        }
+      } else {
+        updateData['iban'] = FieldValue.delete();
+        updateData['ibanName'] = FieldValue.delete();
+      }
+    }
+
+    if (hasLinkInput) {
+      updateData['paymentLink'] = paymentLink;
+      updateData['paymentProvider'] = _selectedProvider;
+    } else {
+      updateData['paymentLink'] = FieldValue.delete();
+      updateData['paymentProvider'] = FieldValue.delete();
+    }
+
+    setState(() => _isSaving = true);
+    final user = FirebaseAuth.instance.currentUser;
+
+    try {
       await _firestore.collection('users').doc(user!.uid).set(
         updateData,
         SetOptions(merge: true),
       );
 
       setState(() {
-        _savedSortCode = hasBankInput ? sortCode : '';
-        _savedAccountNumber = hasBankInput ? accountNumber : '';
+        if (_currentRegion == AppRegion.uk) {
+          _savedSortCode = updateData['sortCode'] is String ? updateData['sortCode'] as String : '';
+          _savedAccountNumber = updateData['accountNumber'] is String ? updateData['accountNumber'] as String : '';
+        } else if (_currentRegion == AppRegion.pl) {
+          _savedBlikPhone = updateData['blikPhone'] is String ? updateData['blikPhone'] as String : '';
+          _savedPlAccountNumber = updateData['plAccountNumber'] is String ? updateData['plAccountNumber'] as String : '';
+        } else if (_currentRegion == AppRegion.eu) {
+          _savedIban = updateData['iban'] is String ? updateData['iban'] as String : '';
+          _savedIbanName = updateData['ibanName'] is String ? updateData['ibanName'] as String : '';
+        }
         _savedPaymentLink = hasLinkInput ? paymentLink : '';
         _savedProvider = hasLinkInput ? _selectedProvider : '';
-        _hasSavedDetails = true;
         _isEditing = false;
-        _sortCodeController.clear();
-        _accountNumberController.clear();
-        _paymentLinkController.clear();
       });
 
       if (mounted) {
@@ -204,7 +317,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Remove Payment Details?'),
         content: const Text(
-          'This will permanently delete your receiving bank details and payment link from the database. You can add them again at any time.',
+          'This will permanently delete your receiving bank details and payment link for this region from the database. You can add them again at any time.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
@@ -215,17 +328,34 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
               setState(() => _isLoading = true);
               final user = FirebaseAuth.instance.currentUser;
               try {
-                await _firestore.collection('users').doc(user!.uid).update({
-                  'sortCode': FieldValue.delete(),
-                  'accountNumber': FieldValue.delete(),
+                final Map<String, dynamic> deleteMap = {
                   'paymentLink': FieldValue.delete(),
                   'paymentProvider': FieldValue.delete(),
-                });
+                };
+                if (_currentRegion == AppRegion.uk) {
+                  deleteMap['sortCode'] = FieldValue.delete();
+                  deleteMap['accountNumber'] = FieldValue.delete();
+                } else if (_currentRegion == AppRegion.pl) {
+                  deleteMap['blikPhone'] = FieldValue.delete();
+                  deleteMap['plAccountNumber'] = FieldValue.delete();
+                } else if (_currentRegion == AppRegion.eu) {
+                  deleteMap['iban'] = FieldValue.delete();
+                  deleteMap['ibanName'] = FieldValue.delete();
+                }
+
+                await _firestore.collection('users').doc(user!.uid).update(deleteMap);
                 setState(() {
-                  _hasSavedDetails = false;
                   _isEditing = false;
-                  _savedSortCode = '';
-                  _savedAccountNumber = '';
+                  if (_currentRegion == AppRegion.uk) {
+                    _savedSortCode = '';
+                    _savedAccountNumber = '';
+                  } else if (_currentRegion == AppRegion.pl) {
+                    _savedBlikPhone = '';
+                    _savedPlAccountNumber = '';
+                  } else if (_currentRegion == AppRegion.eu) {
+                    _savedIban = '';
+                    _savedIbanName = '';
+                  }
                   _savedPaymentLink = '';
                   _savedProvider = '';
                 });
@@ -259,22 +389,294 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
     return '${sc.substring(0, 2)}-${sc.substring(2, 4)}-${sc.substring(4, 6)}';
   }
 
+  String _formatBlikPhone(String phone) {
+    if (phone.length != 9) return phone;
+    return '${phone.substring(0, 3)} ${phone.substring(3, 6)} ${phone.substring(6, 9)}';
+  }
+
+  String _maskLongAccount(String acc) {
+    if (acc.length <= 8) return acc;
+    return '${acc.substring(0, 4)} **** **** ${acc.substring(acc.length - 4)}';
+  }
+
   @override
   void dispose() {
     _sortCodeController.dispose();
     _accountNumberController.dispose();
+    _blikPhoneController.dispose();
+    _plAccountNumberController.dispose();
+    _ibanController.dispose();
+    _ibanNameController.dispose();
     _paymentLinkController.dispose();
     super.dispose();
   }
 
+  Widget _buildSummaryCard() {
+    final List<Widget> rows = [];
+
+    if (_currentRegion == AppRegion.uk &&
+        _savedSortCode.isNotEmpty &&
+        _savedAccountNumber.isNotEmpty) {
+      rows.addAll([
+        const Text(
+          'SORT CODE',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _formatSortCode(_savedSortCode),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12.0),
+          child: Divider(),
+        ),
+        const Text(
+          'ACCOUNT NUMBER',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _maskAccountNumber(_savedAccountNumber),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+        ),
+      ]);
+    } else if (_currentRegion == AppRegion.pl) {
+      if (_savedBlikPhone.isNotEmpty) {
+        rows.addAll([
+          const Text(
+            'BLIK PHONE NUMBER',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _formatBlikPhone(_savedBlikPhone),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+          ),
+        ]);
+      }
+      if (_savedPlAccountNumber.isNotEmpty) {
+        if (rows.isNotEmpty) {
+          rows.add(const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12.0),
+            child: Divider(),
+          ));
+        }
+        rows.addAll([
+          const Text(
+            'ACCOUNT NUMBER (NRB)',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _maskLongAccount(_savedPlAccountNumber),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+          ),
+        ]);
+      }
+    } else if (_currentRegion == AppRegion.eu && _savedIban.isNotEmpty) {
+      if (_savedIbanName.isNotEmpty) {
+        rows.addAll([
+          const Text(
+            'ACCOUNT HOLDER',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _savedIbanName,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12.0),
+            child: Divider(),
+          ),
+        ]);
+      }
+      rows.addAll([
+        const Text(
+          'IBAN (SEPA)',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _maskLongAccount(_savedIban),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+        ),
+      ]);
+    }
+
+    if (_savedPaymentLink.isNotEmpty) {
+      if (rows.isNotEmpty) {
+        rows.add(const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12.0),
+          child: Divider(),
+        ));
+      }
+      rows.addAll([
+        Text(
+          '${_savedProvider.toUpperCase()} PAYMENT LINK (QR)',
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _savedPaymentLink,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+        ),
+      ]);
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: rows,
+      ),
+    );
+  }
+
+  Widget _buildRegionBankFields() {
+    if (_currentRegion == AppRegion.pl) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'BLIK & Polish Bank Transfer',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _blikPhoneController,
+            keyboardType: TextInputType.phone,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            maxLength: 9,
+            decoration: InputDecoration(
+              labelText: 'Phone Number for BLIK',
+              hintText: '600123456',
+              counterText: '',
+              prefixIcon: const Icon(Icons.phone_android_rounded),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              filled: true,
+              fillColor: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _plAccountNumberController,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            maxLength: 26,
+            decoration: InputDecoration(
+              labelText: 'Bank Account Number NRB (Optional)',
+              hintText: '26 digits',
+              counterText: '',
+              prefixIcon: const Icon(Icons.account_balance),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              filled: true,
+              fillColor: Colors.white,
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (_currentRegion == AppRegion.eu) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'SEPA Bank Transfer (IBAN)',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ibanNameController,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              labelText: 'Account Holder Name',
+              hintText: 'e.g. Jan Kowalski',
+              prefixIcon: const Icon(Icons.person_outline),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              filled: true,
+              fillColor: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _ibanController,
+            textCapitalization: TextCapitalization.characters,
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: 'IBAN',
+              hintText: 'DE89370400440532013000',
+              prefixIcon: const Icon(Icons.account_balance),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              filled: true,
+              fillColor: Colors.white,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'UK Bank Transfer (Optional)',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _sortCodeController,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          maxLength: 6,
+          decoration: InputDecoration(
+            labelText: 'Sort Code',
+            hintText: '123456',
+            counterText: '',
+            prefixIcon: const Icon(Icons.account_balance),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            filled: true,
+            fillColor: Colors.white,
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _accountNumberController,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          maxLength: 8,
+          decoration: InputDecoration(
+            labelText: 'Account Number',
+            hintText: '12345678',
+            counterText: '',
+            prefixIcon: const Icon(Icons.numbers),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            filled: true,
+            fillColor: Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bool showSummary = _hasSavedDetails && !_isEditing;
+    final bool showSummary = _hasSavedDetailsForCurrentRegion && !_isEditing;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('Bank Details', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+        title: Text(
+          'Bank Details (${_currentRegion.code})',
+          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        ),
         backgroundColor: const Color(0xFF10B981),
         iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
@@ -309,7 +711,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
                                 ),
                                 SizedBox(height: 6),
                                 Text(
-                                  'QuidSplit never touches your money. Your details are only shown to members of your groups so they can copy your UK bank details or scan your payment link QR code.',
+                                  'QuidSplit never touches your money. Your details are only shown to members of your groups so they can copy your transfer details or scan your payment QR code.',
                                   style: TextStyle(color: Colors.black87, fontSize: 13, height: 1.4),
                                 ),
                               ],
@@ -318,67 +720,14 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 32),
-
+                    const SizedBox(height: 28),
                     if (showSummary) ...[
-                      const Text(
-                        'Your Receiving Details',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                      Text(
+                        'Your Receiving Details (${_currentRegion.flag} ${_currentRegion.code})',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                       ),
                       const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.grey.shade300),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (_savedSortCode.isNotEmpty && _savedAccountNumber.isNotEmpty) ...[
-                              const Text(
-                                'SORT CODE',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _formatSortCode(_savedSortCode),
-                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                              ),
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 12.0),
-                                child: Divider(),
-                              ),
-                              const Text(
-                                'ACCOUNT NUMBER',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _maskAccountNumber(_savedAccountNumber),
-                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                              ),
-                            ],
-                            if (_savedSortCode.isNotEmpty && _savedPaymentLink.isNotEmpty)
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 12.0),
-                                child: Divider(),
-                              ),
-                            if (_savedPaymentLink.isNotEmpty) ...[
-                              Text(
-                                '${_savedProvider.toUpperCase()} PAYMENT LINK (QR)',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _savedPaymentLink,
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                      _buildSummaryCard(),
                       const SizedBox(height: 24),
                       ElevatedButton.icon(
                         onPressed: _startEditing,
@@ -408,42 +757,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
                         ),
                       ),
                     ] else ...[
-                      const Text(
-                        'UK Bank Transfer (Optional)',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _sortCodeController,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        maxLength: 6,
-                        decoration: InputDecoration(
-                          labelText: 'Sort Code',
-                          hintText: '123456',
-                          counterText: '',
-                          prefixIcon: const Icon(Icons.account_balance),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          filled: true,
-                          fillColor: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _accountNumberController,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        maxLength: 8,
-                        decoration: InputDecoration(
-                          labelText: 'Account Number',
-                          hintText: '12345678',
-                          counterText: '',
-                          prefixIcon: const Icon(Icons.numbers),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          filled: true,
-                          fillColor: Colors.white,
-                        ),
-                      ),
+                      _buildRegionBankFields(),
                       const SizedBox(height: 28),
                       const Text(
                         'Instant Payment Link for QR (Optional)',

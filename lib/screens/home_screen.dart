@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../services/region_service.dart';
 import 'quick_split_screen.dart';
 import 'friend_transfer_screen.dart';
 import 'profile_screen.dart';
@@ -11,6 +12,70 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   String get _safeUserId => FirebaseAuth.instance.currentUser?.uid ?? '';
+
+  void _showRegionPicker(BuildContext context) {
+    final current = RegionService.instance.region;
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Select Region & Currency',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...AppRegion.values.map((region) {
+                final bool isSelected = region == current;
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  leading: Text(
+                    region.flag,
+                    style: const TextStyle(fontSize: 26),
+                  ),
+                  title: Text(
+                    region.displayName,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: isSelected
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFF0F172A),
+                    ),
+                  ),
+                  trailing: isSelected
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          color: Color(0xFF10B981),
+                        )
+                      : null,
+                  onTap: () async {
+                    await RegionService.instance.setRegion(region);
+                    if (sheetContext.mounted) {
+                      Navigator.pop(sheetContext);
+                    }
+                  },
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +89,10 @@ class HomeScreen extends StatelessWidget {
         backgroundColor: const Color(0xFFF1F5F9),
         body: Column(
           children: [
-            _buildHeader(context),
+            ListenableBuilder(
+              listenable: RegionService.instance,
+              builder: (context, _) => _buildHeader(context),
+            ),
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -159,6 +227,9 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildHeader(BuildContext context) {
+    final region = RegionService.instance.region;
+    final bool isPln = region == AppRegion.pl;
+
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -189,89 +260,94 @@ class HomeScreen extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0xFF38BDF8),
-                          Color(0xFF10B981),
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => _showRegionPicker(context),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFF38BDF8),
+                            Color(0xFF10B981),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(13),
+                        boxShadow: [
+                          BoxShadow(
+                            color:
+                                const Color(0xFF10B981).withValues(alpha: 0.4),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
                         ],
                       ),
-                      borderRadius: BorderRadius.circular(13),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.4),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
+                      child: Center(
+                        child: Text(
+                          region.headerBadgeText,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: isPln ? 14 : 24,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        RichText(
+                          text: TextSpan(
+                            children: [
+                              const TextSpan(
+                                text: 'Quid',
+                                style: TextStyle(
+                                  color: Color.fromARGB(255, 41, 179, 229),
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                              const TextSpan(
+                                text: 'Split',
+                                style: TextStyle(
+                                  color: Color(0xFF34D399),
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                              TextSpan(
+                                text: region.code,
+                                style: const TextStyle(
+                                  color: Color.fromARGB(255, 254, 254, 254),
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          'FAST & SIMPLE SETTLEMENTS',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.65),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.4,
+                          ),
                         ),
                       ],
                     ),
-                    child: const Center(
-                      child: Text(
-                        '£',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      RichText(
-                        text: const TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'Quid',
-                              style: TextStyle(
-                                color: Color.fromARGB(255, 41, 179, 229),
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                            TextSpan(
-                              text: 'Split',
-                              style: TextStyle(
-                                color: Color(0xFF34D399),
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                            TextSpan(
-                              text: 'UK',
-                              style: TextStyle(
-                                color: Color.fromARGB(255, 254, 254, 254),
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        'FAST & SIMPLE SETTLEMENTS',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.65),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
               Material(
                 color: Colors.white.withValues(alpha: 0.12),
@@ -281,7 +357,9 @@ class HomeScreen extends StatelessWidget {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                      MaterialPageRoute(
+                        builder: (context) => const ProfileScreen(),
+                      ),
                     );
                   },
                   child: Container(
