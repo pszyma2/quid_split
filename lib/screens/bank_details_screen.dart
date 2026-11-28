@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../l10n/app_localizations.dart';
 import '../services/region_service.dart';
 
 class BankDetailsScreen extends StatefulWidget {
@@ -144,6 +145,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
   }
 
   Future<void> _saveDetails() async {
+    final l10n = AppLocalizations.of(context)!;
     String paymentLink = _paymentLinkController.text.trim();
     final bool hasLinkInput = paymentLink.isNotEmpty;
 
@@ -154,7 +156,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
       final uri = Uri.tryParse(paymentLink);
       if (uri == null || !uri.hasAuthority || !uri.host.contains('.')) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Enter a valid $_selectedProvider link.')),
+          SnackBar(content: Text(l10n.bankInvalidProviderLink(_selectedProvider))),
         );
         return;
       }
@@ -169,7 +171,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
 
       if (!hasUkInput && !hasLinkInput) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter your UK bank details or a payment link to save.')),
+          SnackBar(content: Text(l10n.bankEnterUkOrLink)),
         );
         return;
       }
@@ -177,13 +179,13 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
       if (hasUkInput) {
         if (sortCode.length != 6) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Sort code must be 6 digits.')),
+            SnackBar(content: Text(l10n.bankSortCodeLengthError)),
           );
           return;
         }
         if (accountNumber.length != 8) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Account number must be 8 digits.')),
+            SnackBar(content: Text(l10n.bankAccountNumberLengthError)),
           );
           return;
         }
@@ -200,21 +202,21 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
 
       if (!hasPlInput && !hasLinkInput) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter your BLIK phone number, account number or payment link.')),
+          SnackBar(content: Text(l10n.bankEnterPlOrLink)),
         );
         return;
       }
 
       if (blikPhone.isNotEmpty && blikPhone.length != 9) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('BLIK phone number must be 9 digits (e.g. 600123456).')),
+          SnackBar(content: Text(l10n.bankBlikLengthError)),
         );
         return;
       }
 
       if (plAccount.isNotEmpty && plAccount.length != 26) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Polish account number (NRB) must be 26 digits.')),
+          SnackBar(content: Text(l10n.bankNrbLengthError)),
         );
         return;
       }
@@ -237,7 +239,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
 
       if (!hasEuInput && !hasLinkInput) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter your IBAN or a payment link to save.')),
+          SnackBar(content: Text(l10n.bankEnterEuOrLink)),
         );
         return;
       }
@@ -245,7 +247,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
       if (hasEuInput) {
         if (iban.length < 15 || iban.length > 34 || !RegExp(r'^[A-Z]{2}[0-9A-Z]+$').hasMatch(iban)) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Enter a valid IBAN (e.g. DE89370400440532013000).')),
+            SnackBar(content: Text(l10n.bankIbanInvalidError)),
           );
           return;
         }
@@ -296,15 +298,17 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Payment details securely saved.'),
+          SnackBar(
+            content: Text(l10n.bankDetailsSaved),
             backgroundColor: Colors.green,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error saving: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.bankErrorSaving(e.toString()))),
+        );
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -312,15 +316,18 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
   }
 
   void _confirmDeleteDetails() {
+    final l10n = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Remove Payment Details?'),
-        content: const Text(
-          'This will permanently delete your receiving bank details and payment link for this region from the database. You can add them again at any time.',
-        ),
+        title: Text(l10n.bankRemoveDialogTitle),
+        content: Text(l10n.bankRemoveDialogContent),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(l10n.commonCancel),
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
@@ -361,18 +368,23 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
                 });
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Payment details removed.')),
+                    SnackBar(content: Text(l10n.bankDetailsRemoved)),
                   );
                 }
               } catch (e) {
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.commonError(e.toString()))),
+                  );
                 }
               } finally {
                 if (mounted) setState(() => _isLoading = false);
               }
             },
-            child: const Text('Remove', style: TextStyle(color: Colors.white)),
+            child: Text(
+              l10n.commonRemove,
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -411,16 +423,16 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
     super.dispose();
   }
 
-  Widget _buildSummaryCard() {
+  Widget _buildSummaryCard(AppLocalizations l10n) {
     final List<Widget> rows = [];
 
     if (_currentRegion == AppRegion.uk &&
         _savedSortCode.isNotEmpty &&
         _savedAccountNumber.isNotEmpty) {
       rows.addAll([
-        const Text(
-          'SORT CODE',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+        Text(
+          l10n.bankSummarySortCode,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
         ),
         const SizedBox(height: 4),
         Text(
@@ -431,9 +443,9 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
           padding: EdgeInsets.symmetric(vertical: 12.0),
           child: Divider(),
         ),
-        const Text(
-          'ACCOUNT NUMBER',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+        Text(
+          l10n.bankSummaryAccountNumber,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
         ),
         const SizedBox(height: 4),
         Text(
@@ -444,9 +456,9 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
     } else if (_currentRegion == AppRegion.pl) {
       if (_savedBlikPhone.isNotEmpty) {
         rows.addAll([
-          const Text(
-            'BLIK PHONE NUMBER',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+          Text(
+            l10n.bankSummaryBlikPhone,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
           ),
           const SizedBox(height: 4),
           Text(
@@ -463,9 +475,9 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
           ));
         }
         rows.addAll([
-          const Text(
-            'ACCOUNT NUMBER (NRB)',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+          Text(
+            l10n.bankSummaryNrb,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
           ),
           const SizedBox(height: 4),
           Text(
@@ -477,9 +489,9 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
     } else if (_currentRegion == AppRegion.eu && _savedIban.isNotEmpty) {
       if (_savedIbanName.isNotEmpty) {
         rows.addAll([
-          const Text(
-            'ACCOUNT HOLDER',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+          Text(
+            l10n.bankSummaryAccountHolder,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
           ),
           const SizedBox(height: 4),
           Text(
@@ -493,9 +505,9 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
         ]);
       }
       rows.addAll([
-        const Text(
-          'IBAN (SEPA)',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
+        Text(
+          l10n.bankSummaryIban,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
         ),
         const SizedBox(height: 4),
         Text(
@@ -514,7 +526,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
       }
       rows.addAll([
         Text(
-          '${_savedProvider.toUpperCase()} PAYMENT LINK (QR)',
+          l10n.bankSummaryProviderLink(_savedProvider.toUpperCase()),
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1),
         ),
         const SizedBox(height: 4),
@@ -539,14 +551,14 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
     );
   }
 
-  Widget _buildRegionBankFields() {
+  Widget _buildRegionBankFields(AppLocalizations l10n) {
     if (_currentRegion == AppRegion.pl) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'BLIK & Polish Bank Transfer',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+          Text(
+            l10n.bankPlSectionTitle,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -555,7 +567,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             maxLength: 9,
             decoration: InputDecoration(
-              labelText: 'Phone Number for BLIK',
+              labelText: l10n.bankBlikPhoneLabel,
               hintText: '600123456',
               counterText: '',
               prefixIcon: const Icon(Icons.phone_android_rounded),
@@ -571,8 +583,8 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             maxLength: 26,
             decoration: InputDecoration(
-              labelText: 'Bank Account Number NRB (Optional)',
-              hintText: '26 digits',
+              labelText: l10n.bankNrbLabel,
+              hintText: l10n.bankNrbHint,
               counterText: '',
               prefixIcon: const Icon(Icons.account_balance),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -588,17 +600,17 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'SEPA Bank Transfer (IBAN)',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+          Text(
+            l10n.bankEuSectionTitle,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _ibanNameController,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
-              labelText: 'Account Holder Name',
-              hintText: 'e.g. Jan Kowalski',
+              labelText: l10n.bankAccountHolderLabel,
+              hintText: l10n.bankAccountHolderHint,
               prefixIcon: const Icon(Icons.person_outline),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               filled: true,
@@ -611,7 +623,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
             textCapitalization: TextCapitalization.characters,
             autocorrect: false,
             decoration: InputDecoration(
-              labelText: 'IBAN',
+              labelText: l10n.bankIbanLabel,
               hintText: 'DE89370400440532013000',
               prefixIcon: const Icon(Icons.account_balance),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -626,9 +638,9 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'UK Bank Transfer (Optional)',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+        Text(
+          l10n.bankUkSectionTitle,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -637,7 +649,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           maxLength: 6,
           decoration: InputDecoration(
-            labelText: 'Sort Code',
+            labelText: l10n.bankSortCodeLabel,
             hintText: '123456',
             counterText: '',
             prefixIcon: const Icon(Icons.account_balance),
@@ -653,7 +665,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           maxLength: 8,
           decoration: InputDecoration(
-            labelText: 'Account Number',
+            labelText: l10n.bankAccountNumberLabel,
             hintText: '12345678',
             counterText: '',
             prefixIcon: const Icon(Icons.numbers),
@@ -668,13 +680,14 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final bool showSummary = _hasSavedDetailsForCurrentRegion && !_isEditing;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: Text(
-          'Bank Details (${_currentRegion.code})',
+          l10n.bankTitle(_currentRegion.code),
           style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
         backgroundColor: const Color(0xFF10B981),
@@ -696,23 +709,23 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
                       ),
-                      child: const Row(
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.shield_outlined, color: Color(0xFF10B981), size: 28),
-                          SizedBox(width: 12),
+                          const Icon(Icons.shield_outlined, color: Color(0xFF10B981), size: 28),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '100% Safe & Secure',
-                                  style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A), fontSize: 16),
+                                  l10n.bankSafeTitle,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A), fontSize: 16),
                                 ),
-                                SizedBox(height: 6),
+                                const SizedBox(height: 6),
                                 Text(
-                                  'QuidSplit never touches your money. Your details are only shown to members of your groups so they can copy your transfer details or scan your payment QR code.',
-                                  style: TextStyle(color: Colors.black87, fontSize: 13, height: 1.4),
+                                  l10n.bankSafeDescription,
+                                  style: const TextStyle(color: Colors.black87, fontSize: 13, height: 1.4),
                                 ),
                               ],
                             ),
@@ -723,18 +736,18 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
                     const SizedBox(height: 28),
                     if (showSummary) ...[
                       Text(
-                        'Your Receiving Details (${_currentRegion.flag} ${_currentRegion.code})',
+                        l10n.bankYourDetailsTitle(_currentRegion.flag, _currentRegion.code),
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                       ),
                       const SizedBox(height: 16),
-                      _buildSummaryCard(),
+                      _buildSummaryCard(l10n),
                       const SizedBox(height: 24),
                       ElevatedButton.icon(
                         onPressed: _startEditing,
                         icon: const Icon(Icons.edit_outlined, color: Colors.white),
-                        label: const Text(
-                          'Edit / Add Payment Link',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        label: Text(
+                          l10n.bankEditButton,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF10B981),
@@ -746,9 +759,9 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
                       OutlinedButton.icon(
                         onPressed: _confirmDeleteDetails,
                         icon: const Icon(Icons.delete_outline, color: Colors.red),
-                        label: const Text(
-                          'Remove Payment Details',
-                          style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                        label: Text(
+                          l10n.bankRemoveButton,
+                          style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
                         ),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 16),
@@ -757,16 +770,16 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
                         ),
                       ),
                     ] else ...[
-                      _buildRegionBankFields(),
+                      _buildRegionBankFields(l10n),
                       const SizedBox(height: 28),
-                      const Text(
-                        'Instant Payment Link for QR (Optional)',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                      Text(
+                        l10n.bankInstantLinkTitle,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Choose your provider and paste your payment link to generate a scannable QR code.',
-                        style: TextStyle(fontSize: 13, color: Colors.black54),
+                      Text(
+                        l10n.bankInstantLinkSubtitle,
+                        style: const TextStyle(fontSize: 13, color: Colors.black54),
                       ),
                       const SizedBox(height: 12),
                       Wrap(
@@ -805,7 +818,7 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
                         keyboardType: TextInputType.url,
                         autocorrect: false,
                         decoration: InputDecoration(
-                          labelText: '$_selectedProvider Payment Link',
+                          labelText: l10n.bankProviderLinkLabel(_selectedProvider),
                           hintText: _getHintForProvider(_selectedProvider),
                           prefixIcon: const Icon(Icons.qr_code_2),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -827,16 +840,16 @@ class _BankDetailsScreenState extends State<BankDetailsScreen> {
                                 width: 20,
                                 child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                               )
-                            : const Text(
-                                'Securely Save Details',
-                                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                            : Text(
+                                l10n.bankSaveButton,
+                                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                               ),
                       ),
                       if (_isEditing) ...[
                         const SizedBox(height: 12),
                         TextButton(
                           onPressed: () => setState(() => _isEditing = false),
-                          child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+                          child: Text(l10n.commonCancel, style: const TextStyle(color: Colors.grey)),
                         ),
                       ],
                     ],

@@ -1,0 +1,1378 @@
+{
+  "@@locale": "en",
+  "appTitle": "QuidSplit",
+  "aboutStudioTitle": "About PaG Studio",
+  "aboutCouldNotOpenLink": "Could not open link",
+  "aboutViewOnAppStore": "View on App Store",
+  "aboutGetItOnGooglePlay": "Get it on Google Play",
+  "aboutStudioSubtitle": "Independent Mobile & Web Studio · UK",
+  "aboutStudioDescription": "PaG Studio builds practical, privacy-first apps designed to simplify everyday life. No clutter, no unnecessary sign-ups — just reliable tools crafted with care.",
+  "aboutVisitWebsite": "Visit pagstudio.app",
+  "aboutOurOtherApps": "Our Other Apps",
+  "aboutVintageOrganizerSubtitle": "Classic Personal Organizer & Notes",
+  "aboutVintageOrganizerDescription": "A timeless digital organizer combining an address book, calendar, and a rich notebook with OCR scanning and shopping lists — built with classic craftsmanship.",
+  "aboutPantryMasterSubtitle": "Smart Pantry, Shopping & Ingredient Scanner",
+  "aboutPantryMasterDescription": "Track household groceries, share real-time family shopping lists, and scan product barcodes or ingredient labels for instant health and safety insights.",
+  "commonCancel": "Cancel",
+  "commonDelete": "Delete",
+  "historyTitle": "Bill History",
+  "historyLoginRequired": "Please log in to view your history.",
+  "historyFilterAll": "All",
+  "historyFilterQuickSplit": "Quick Split",
+  "historyFilterGroupTrips": "Group Trips",
+  "historyFilterTransfers": "Transfers",
+  "historyAllPaid": "All paid ({paid}/{total})",
+  "@historyAllPaid": {
+    "placeholders": {
+      "paid": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "historyPartialPaid": "{paid}/{total} paid • {amount} left",
+  "@historyPartialPaid": {
+    "placeholders": {
+      "paid": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "historyQuickBillSplitSubtitle": "Quick Bill Split • {date}",
+  "@historyQuickBillSplitSubtitle": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "historyDefaultGroupTrip": "Group Trip",
+  "historyOpenTrip": "Open trip",
+  "historySettled": "Settled",
+  "historyPendingCount": "{count} pending",
+  "@historyPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyGroupTripsSubtitle": "Group Trips • {date}",
+  "@historyGroupTripsSubtitle": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "historyProviderQrTransfer": "{provider} QR Transfer",
+  "@historyProviderQrTransfer": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "historyDirectQrTransfer": "Direct QR Transfer",
+  "historyFreeBankTransferSubtitle": "Free Bank Transfer • {date}",
+  "@historyFreeBankTransferSubtitle": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "historyQrGenerated": "QR Generated",
+  "historyDeleteGroupConfirm": "This will permanently delete the settled group \"{title}\" and its expenses from history and archive. This action cannot be undone.",
+  "@historyDeleteGroupConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "historyDeleteQuickSplitConfirm": "Remove \"{title}\" from your saved bills and history?",
+  "@historyDeleteQuickSplitConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "historyDeleteTransferConfirm": "Remove \"{title}\" from your transfer history?",
+  "@historyDeleteTransferConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "historyDeleteTitle": "Delete \"{title}\"?",
+  "@historyDeleteTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "historyEntryDeleted": "Entry deleted from history.",
+  "historyErrorDeleting": "Error deleting entry: {error}",
+  "@historyErrorDeleting": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "historyEmptyTitle": "Nothing here yet.",
+  "historyEmptySubtitle": "Saved quick bills, group trips, and QR transfers will all show up here.",
+  "historyDeleteTooltip": "Delete Entry",
+  "lockSecuredConnection": "Secured connection",
+  "lockAuthenticating": "Authenticating...",
+  "lockLocalizedReason": "Please authenticate to access QuidSplit",
+  "lockAuthError": "Authentication error. Try again.",
+  "lockAuthFailed": "Authentication failed. Try again.",
+  "lockTitle": "QuidSplit Locked",
+  "lockUnlockButton": "Unlock",
+  "commonRemove": "Remove",
+  "commonError": "Error: {error}",
+  "@commonError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "bankTitle": "Bank Details ({regionCode})",
+  "@bankTitle": {
+    "placeholders": {
+      "regionCode": {
+        "type": "String"
+      }
+    }
+  },
+  "bankSafeTitle": "100% Safe & Secure",
+  "bankSafeDescription": "QuidSplit never touches your money. Your details are only shown to members of your groups so they can copy your transfer details or scan your payment QR code.",
+  "bankYourDetailsTitle": "Your Receiving Details ({flag} {regionCode})",
+  "@bankYourDetailsTitle": {
+    "placeholders": {
+      "flag": {
+        "type": "String"
+      },
+      "regionCode": {
+        "type": "String"
+      }
+    }
+  },
+  "bankEditButton": "Edit / Add Payment Link",
+  "bankRemoveButton": "Remove Payment Details",
+  "bankInstantLinkTitle": "Instant Payment Link for QR (Optional)",
+  "bankInstantLinkSubtitle": "Choose your provider and paste your payment link to generate a scannable QR code.",
+  "bankProviderLinkLabel": "{provider} Payment Link",
+  "@bankProviderLinkLabel": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "bankSaveButton": "Securely Save Details",
+  "bankInvalidProviderLink": "Enter a valid {provider} link.",
+  "@bankInvalidProviderLink": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "bankEnterUkOrLink": "Enter your UK bank details or a payment link to save.",
+  "bankSortCodeLengthError": "Sort code must be 6 digits.",
+  "bankAccountNumberLengthError": "Account number must be 8 digits.",
+  "bankEnterPlOrLink": "Enter your BLIK phone number, account number or payment link.",
+  "bankBlikLengthError": "BLIK phone number must be 9 digits (e.g. 600123456).",
+  "bankNrbLengthError": "Polish account number (NRB) must be 26 digits.",
+  "bankEnterEuOrLink": "Enter your IBAN or a payment link to save.",
+  "bankIbanInvalidError": "Enter a valid IBAN (e.g. DE89370400440532013000).",
+  "bankDetailsSaved": "Payment details securely saved.",
+  "bankErrorSaving": "Error saving: {error}",
+  "@bankErrorSaving": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "bankRemoveDialogTitle": "Remove Payment Details?",
+  "bankRemoveDialogContent": "This will permanently delete your receiving bank details and payment link for this region from the database. You can add them again at any time.",
+  "bankDetailsRemoved": "Payment details removed.",
+  "bankSummarySortCode": "SORT CODE",
+  "bankSummaryAccountNumber": "ACCOUNT NUMBER",
+  "bankSummaryBlikPhone": "BLIK PHONE NUMBER",
+  "bankSummaryNrb": "ACCOUNT NUMBER (NRB)",
+  "bankSummaryAccountHolder": "ACCOUNT HOLDER",
+  "bankSummaryIban": "IBAN (SEPA)",
+  "bankSummaryProviderLink": "{provider} PAYMENT LINK (QR)",
+  "@bankSummaryProviderLink": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "bankPlSectionTitle": "BLIK & Polish Bank Transfer",
+  "bankBlikPhoneLabel": "Phone Number for BLIK",
+  "bankNrbLabel": "Bank Account Number NRB (Optional)",
+  "bankNrbHint": "26 digits",
+  "bankEuSectionTitle": "SEPA Bank Transfer (IBAN)",
+  "bankAccountHolderLabel": "Account Holder Name",
+  "bankAccountHolderHint": "e.g. Jan Kowalski",
+  "bankIbanLabel": "IBAN",
+  "bankUkSectionTitle": "UK Bank Transfer (Optional)",
+  "bankSortCodeLabel": "Sort Code",
+  "bankAccountNumberLabel": "Account Number",
+  "transferSessionRestart": "User session not found. Please restart the app.",
+  "transferDbError": "Database connection error: {error}",
+  "@transferDbError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "transferSessionNotFound": "User session not found.",
+  "transferNoPaymentDetails": "No payment details found. Add your payment link, BLIK phone or IBAN in Profile & Settings -> Bank Details.",
+  "transferEnterAmount": "Please enter an amount.",
+  "transferEnterValidAmount": "Please enter a valid amount.",
+  "transferNoDetailsSet": "No payment details set",
+  "transferActiveLinkProvider": "Active link: {provider}",
+  "@transferActiveLinkProvider": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "transferActivePaymentLink": "Active payment link",
+  "transferActiveSepaIban": "Active SEPA IBAN (EPC QR)",
+  "transferActiveBlik": "Active BLIK: {phone}",
+  "@transferActiveBlik": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "transferTitle": "Friend Transfer ({regionCode})",
+  "@transferTitle": {
+    "placeholders": {
+      "regionCode": {
+        "type": "String"
+      }
+    }
+  },
+  "transferHistoryButton": "History",
+  "transferHeading": "Free Bank Transfer",
+  "transferSubheading": "Direct transfer via your saved payment details. No limits, no fees.",
+  "transferUnlimited": "Unlimited",
+  "transferAmountLabel": "Amount ({symbol})",
+  "@transferAmountLabel": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "transferGenerateQrButton": "Generate Free QR Code",
+  "transferScanSepaQr": "Scan with EU Banking App (SEPA QR)",
+  "transferScanCamera": "Scan with Phone Camera",
+  "transferBlikPhoneTitle": "BLIK na telefon",
+  "transferBlikCopied": "BLIK phone number copied!",
+  "transferCopyPhone": "Copy Phone",
+  "transferAmountCopied": "Amount copied!",
+  "transferCopyAmount": "Copy Amount",
+  "transferZeroCommission": "0% Commission. Instant Transfer.",
+  "transferCurrencyLabel": "Currency: {currency}",
+  "@transferCurrencyLabel": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "transferDoneReset": "Done / Reset",
+  "transferDeleteDialogTitle": "Delete transfer?",
+  "transferDeleteDialogContent": "Remove this QR transfer entry from your history?",
+  "transferHistoryTitle": "Transfer History",
+  "transferHistoryLoginRequired": "Please log in to view transfer history.",
+  "transferHistoryLoadError": "Error loading transfers.",
+  "transferHistoryEmpty": "No QR transfers yet.",
+  "transferDeleteTooltip": "Delete Transfer",
+  "commonUnknown": "Unknown",
+  "commonAdd": "Add",
+  "commonSave": "Save",
+  "commonClose": "Close",
+  "commonShare": "Share",
+  "groupCurrencyGbp": "British Pound (£)",
+  "groupCurrencyPln": "Polski Złoty (zł)",
+  "groupCurrencyEur": "Euro (€)",
+  "groupTripCurrency": "Trip Currency",
+  "groupErrorUpdatingCurrency": "Error updating currency: {error}",
+  "@groupErrorUpdatingCurrency": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "groupPersonAdded": "{name} added to the group!",
+  "@groupPersonAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupErrorAddingPerson": "Error adding person: {error}",
+  "@groupErrorAddingPerson": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "groupAddPerson": "Add Person",
+  "groupAddPersonHint": "Add someone who doesn't have the app. You can assign expenses to them later.",
+  "groupFriendNameLabel": "Friend's Name (e.g., Aga)",
+  "groupAddNewExpense": "Add New Expense",
+  "groupExpenseWhatForHint": "What for? (e.g., Pizza, Taxi)",
+  "groupWhoPaid": "Who paid?",
+  "groupErrorAddingExpense": "Error adding expense: {error}",
+  "@groupErrorAddingExpense": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "groupEditDeleteExpense": "Edit / Delete Expense",
+  "groupExpenseWhatFor": "What for?",
+  "groupExpenseDeleted": "Expense deleted successfully",
+  "groupErrorDeletingExpense": "Error deleting expense: {error}",
+  "@groupErrorDeletingExpense": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "groupExpenseUpdated": "Expense updated successfully",
+  "groupErrorUpdatingExpense": "Error updating expense: {error}",
+  "@groupErrorUpdatingExpense": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "groupSettledSuccess": "Group settled successfully!",
+  "groupErrorSettling": "Error settling group: {error}",
+  "@groupErrorSettling": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "groupUserNoAccount": "This user does not have an account.",
+  "groupNoBankDetails": "No bank details saved for {name}.",
+  "@groupNoBankDetails": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupShareSettlementHeader": "QuidSplit settlement: {amount} to {name}.",
+  "@groupShareSettlementHeader": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupSharePayOnline": "Pay online: {link}",
+  "@groupSharePayOnline": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "groupShareBlik": "BLIK na telefon: {phone}",
+  "@groupShareBlik": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "groupShareNrb": "NRB: {nrb}",
+  "@groupShareNrb": {
+    "placeholders": {
+      "nrb": {
+        "type": "String"
+      }
+    }
+  },
+  "groupShareRecipient": "Recipient: {name}",
+  "@groupShareRecipient": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupShareIban": "IBAN: {iban}",
+  "@groupShareIban": {
+    "placeholders": {
+      "iban": {
+        "type": "String"
+      }
+    }
+  },
+  "groupShareSortCode": "Sort Code: {sortCode}",
+  "@groupShareSortCode": {
+    "placeholders": {
+      "sortCode": {
+        "type": "String"
+      }
+    }
+  },
+  "groupShareAccount": "Account: {account}",
+  "@groupShareAccount": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "groupPayUser": "Pay {name}",
+  "@groupPayUser": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupBlikHeading": "BLIK NA TELEFON",
+  "groupBlikPhoneCopied": "BLIK phone copied!",
+  "groupNrbCopied": "NRB copied!",
+  "groupSepaEpcQrCode": "SEPA EPC QR Code",
+  "groupIbanCopied": "IBAN copied!",
+  "groupCopySortCode": "Copy Sort Code",
+  "groupSortCodeCopied": "Sort Code copied!",
+  "groupCopyAccountNumber": "Copy Account Number",
+  "groupAccountNumberCopied": "Account Number copied!",
+  "groupCopyForWhatsapp": "Copy for WhatsApp / SMS",
+  "groupPaymentMessageCopied": "Payment message copied! Paste it into WhatsApp or SMS.",
+  "groupSummaryHeadingName": "QuidSplit — {tripName}",
+  "@groupSummaryHeadingName": {
+    "placeholders": {
+      "tripName": {
+        "type": "String"
+      }
+    }
+  },
+  "groupSummaryHeadingPin": "QuidSplit — Trip Summary (PIN: {pin})",
+  "@groupSummaryHeadingPin": {
+    "placeholders": {
+      "pin": {
+        "type": "String"
+      }
+    }
+  },
+  "groupSummaryTotalSpent": "Total spent: {amount} ({people})",
+  "@groupSummaryTotalSpent": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "people": {
+        "type": "String"
+      }
+    }
+  },
+  "groupSummaryPerPerson": "Share per person: {amount}",
+  "@groupSummaryPerPerson": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "groupSummaryWhoPaid": "Who paid:",
+  "groupSummaryFinalSettlement": "Final Settlement:",
+  "groupSummaryEveryoneEven": "Everyone is even — no transfers needed!",
+  "groupSummaryPaidSuffix": " (Paid)",
+  "groupErrorSharingSummary": "Error sharing summary: {error}",
+  "@groupErrorSharingSummary": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "groupTotalSpentLabel": "TOTAL SPENT",
+  "groupExpenseCount": "{count, plural, =1{1 expense} other{{count} expenses}}",
+  "@groupExpenseCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupPerPersonLabel": "PER PERSON",
+  "groupPersonCount": "{count, plural, =1{1 person} other{{count} people}}",
+  "@groupPersonCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupWhoPaidWhat": "Who paid what",
+  "groupFinalSettlement": "Final Settlement",
+  "groupSettledEven": "Group settled! Everyone is even.",
+  "groupMustPay": "{fromName} must pay {toName}",
+  "@groupMustPay": {
+    "placeholders": {
+      "fromName": {
+        "type": "String"
+      },
+      "toName": {
+        "type": "String"
+      }
+    }
+  },
+  "groupPaymentDetailsTooltip": "Payment Details",
+  "groupAddExpense": "Add Expense",
+  "groupSettleUpButton": "Settle Up Group",
+  "groupOnlyAdminCanSettle": "Only the group admin ({adminName}) can settle up and close this trip.",
+  "@groupOnlyAdminCanSettle": {
+    "placeholders": {
+      "adminName": {
+        "type": "String"
+      }
+    }
+  },
+  "groupDashboardTitle": "Group Dashboard",
+  "groupErrorLoadingData": "Error loading group data.",
+  "groupNotFound": "Group not found.",
+  "groupPinLabel": "Group PIN",
+  "groupAdminBadge": "Admin: {adminName} • {currencyCode}",
+  "@groupAdminBadge": {
+    "placeholders": {
+      "adminName": {
+        "type": "String"
+      },
+      "currencyCode": {
+        "type": "String"
+      }
+    }
+  },
+  "groupSettledClosedBadge": "SETTLED & CLOSED",
+  "groupErrorLoadingExpenses": "Error loading expenses.",
+  "groupNoExpensesYet": "No expenses yet. Add the first one!",
+  "groupCannotEditSettled": "Cannot edit expenses in a settled group.",
+  "groupPaidByTapToEdit": "Paid by: {name} (Tap to edit)",
+  "@groupPaidByTapToEdit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupPaidBy": "Paid by: {name}",
+  "@groupPaidBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gatewayEnterGroupName": "Please enter a name for your group.",
+  "gatewayGroupCreated": "Group \"{groupName}\" created successfully!",
+  "@gatewayGroupCreated": {
+    "placeholders": {
+      "groupName": {
+        "type": "String"
+      }
+    }
+  },
+  "gatewayPinLengthError": "PIN must be exactly 6 characters.",
+  "gatewayJoinedSuccess": "Joined group successfully!",
+  "gatewayTitle": "Group Setup",
+  "gatewayStartNewGroup": "Start a New Group",
+  "gatewayStartNewGroupSubtitle": "Give your trip or night out a name so you can easily find it later.",
+  "gatewayGroupNameHint": "e.g. Spain 2026, Pub Friday...",
+  "gatewayCreateButton": "Create New Group",
+  "gatewayOrDivider": "OR",
+  "gatewayJoinExistingGroup": "Join Existing Group",
+  "gatewayJoinExistingSubtitle": "Enter the 6-character PIN provided by the group creator.",
+  "gatewayJoinButton": "Join Group",
+  "homeSelectRegionCurrency": "Select Region & Currency",
+  "homeHeroTitle": "What do you need to do?",
+  "homeHeroSubtitle": "Choose how you want to split bills or settle up today.",
+  "homeQuickSplitBadge": "OCR • ITEM BY ITEM",
+  "homeQuickSplitTitle": "Quick Bill Split",
+  "homeQuickSplitSubtitle": "Scan a receipt, assign dishes & drinks, add tip and share instant QR breakdowns.",
+  "homeTransferBadge": "0% FEE • UNLIMITED",
+  "homeTransferTitle": "Free Bank Transfer",
+  "homeTransferSubtitle": "Generate an instant QR code via Revolut, Starling, Monzo or PayPal.",
+  "homeGroupsBadge": "SHARED • UNLIMITED",
+  "homeGroupsTitle": "Group Trips",
+  "homeGroupsSubtitle": "Create or join a group for pub rounds, holidays and shared expenses.",
+  "homeHistoryBadge": "ALL IN ONE • LEDGER",
+  "homeHistoryTitle": "Bill History",
+  "homeHistorySubtitle": "Check every saved bill, group trip and QR transfer in one place and track who paid.",
+  "homeFooterCredit": "PaG Studio • Made in the UK 🇬🇧",
+  "homeHeaderTagline": "FAST & SIMPLE SETTLEMENTS",
+  "commonContinue": "Continue",
+  "commonApply": "Apply",
+  "liveTableCurrency": "Table Currency",
+  "liveErrorUpdatingCurrency": "Could not update currency: {error}",
+  "@liveErrorUpdatingCurrency": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "liveShareHeader": "QuidSplit Live — {title} (Code: {code})",
+  "@liveShareHeader": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "liveShareTransfer": "Transfer: {from} owes {to} {amount}",
+  "@liveShareTransfer": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "liveShareItemsBreakdown": "Items breakdown for {name}:",
+  "@liveShareItemsBreakdown": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "liveShareTipShare": "- Tip / Service charge share: {amount}",
+  "@liveShareTipShare": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "liveSharePaidOutOfPocket": "- Paid out of pocket: {amount}",
+  "@liveSharePaidOutOfPocket": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "liveShareWhoOwesWhom": "Who owes whom:",
+  "liveSharePaidVsShare": "Paid vs. Share:",
+  "liveSharePersonPaidVsShare": "- {person}: Paid {paid} | Share {share}",
+  "@liveSharePersonPaidVsShare": {
+    "placeholders": {
+      "person": {
+        "type": "String"
+      },
+      "paid": {
+        "type": "String"
+      },
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "liveSharePayHostOnline": "Pay {hostName} online: {link}",
+  "@liveSharePayHostOnline": {
+    "placeholders": {
+      "hostName": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "liveSepaBankTransferQr": "SEPA Bank Transfer QR (EPC)",
+  "liveAddOneItemBeforeSave": "Add at least one item before saving the bill.",
+  "liveSavedToSavedBills": "Saved \"{title}\" to Saved Bills!",
+  "@liveSavedToSavedBills": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "liveUpdatedInSavedBills": "Updated \"{title}\" in Saved Bills!",
+  "@liveUpdatedInSavedBills": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "liveErrorSavingBill": "Could not save bill: {error}",
+  "@liveErrorSavingBill": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "liveInviteShareText": "Join our live bill \"{title}\" on QuidSplit!\nTable Code: {code}",
+  "@liveInviteShareText": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "liveTableCodeTitle": "Table Code: {code}",
+  "@liveTableCodeTitle": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "liveInviteDescription": "Friends can enter this code in QuidSplit to tap their own items live.",
+  "liveShareTableCode": "Share Table Code",
+  "liveCopyCode": "Copy Code",
+  "liveTableCodeCopied": "Table code copied!",
+  "liveSettlementAndPay": "Settlement & Pay {hostName}",
+  "@liveSettlementAndPay": {
+    "placeholders": {
+      "hostName": {
+        "type": "String"
+      }
+    }
+  },
+  "liveScanQrPaymentLink": "Scan QR code to open payment link",
+  "livePaidVsShareSummary": "Paid vs. Share Summary",
+  "livePaidAndShareRow": "Paid {paid} • Share {share}",
+  "@livePaidAndShareRow": {
+    "placeholders": {
+      "paid": {
+        "type": "String"
+      },
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "liveShareSettlementDetails": "Share Settlement & Details",
+  "liveCopySettlementText": "Copy Settlement Text",
+  "liveSettlementCopied": "Settlement copied!",
+  "liveWhoPaidReceiptTitle": "Who Paid This Receipt?",
+  "liveWhoPaidReceiptSubtitle": "Select who paid for this round / receipt so settlements calculate automatically:",
+  "liveOrTypeAnotherName": "Or type another name",
+  "liveScanNoItemsError": "Could not read items clearly. Try better lighting or add items manually.",
+  "liveScanAddedItems": "Added {count} item(s) paid by {payer}!",
+  "@liveScanAddedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "liveErrorScanningReceipt": "Error scanning receipt: {error}",
+  "@liveErrorScanningReceipt": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "liveAddReceipt": "Add Receipt",
+  "liveTakePhoto": "Take a Photo",
+  "liveTakePhotoSubtitle": "Scan a pub round or restaurant bill",
+  "liveChooseGallery": "Choose from Gallery",
+  "liveChooseGallerySubtitle": "Pick an existing receipt photo",
+  "liveScanTip": "Tip: Always double-check scanned items against the receipt total — folds, glare, or faint print can occasionally misread a digit. Tap any item to edit.",
+  "liveAddRoundItem": "Add Round / Item",
+  "liveEditItem": "Edit Item",
+  "liveItemRoundHint": "Item / Round (e.g., 3 Pints, Duck)",
+  "livePriceDiscountHint": "Price ({symbol}) — use minus for discount",
+  "@livePriceDiscountHint": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "livePaidByLabel": "Paid by:",
+  "liveErrorDeletingItem": "Error deleting item: {error}",
+  "@liveErrorDeletingItem": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "liveRoundReceiptLabel": "Round / Receipt {count}",
+  "@liveRoundReceiptLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "liveErrorSavingItem": "Error saving item: {error}",
+  "@liveErrorSavingItem": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "liveCustomTipTitle": "Custom Service Charge / Tip",
+  "liveErrorUpdatingTip": "Error updating tip: {error}",
+  "@liveErrorUpdatingTip": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "liveBreakdownFor": "Breakdown for {name}",
+  "@liveBreakdownFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "liveTipServiceCharge": "Tip / Service Charge",
+  "liveAlreadyPaidOutOfPocket": "Already paid out of pocket",
+  "liveScanQrPayOnline": "Scan QR to pay online",
+  "liveShareSettlementBreakdown": "Share Settlement & Breakdown",
+  "liveCopyText": "Copy Text",
+  "liveCloseTableTitle": "Close Live Table?",
+  "liveCloseTableContent": "Closing locks the bill so no one can change items anymore. Everyone can still view final settlements.",
+  "liveErrorClosingSession": "Error closing session: {error}",
+  "@liveErrorClosingSession": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "liveCloseSessionButton": "Close Session",
+  "liveTableSplitTitle": "Live Table Split",
+  "liveSessionNotFound": "This live table session could not be found or has expired.",
+  "liveCloseSessionTooltip": "Close Live Session",
+  "liveSessionClosed": "Session Closed",
+  "liveSyncActive": "Live Sync Active • You are {name}",
+  "@liveSyncActive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "liveHostModeSubtitle": "Host mode • Scan receipts, add rounds, edit items & tick settlements",
+  "liveGuestModeSubtitle": "Guest mode • Tap your items or add a round you paid for",
+  "liveShareCodePrompt": "Share this code with others to join:",
+  "liveAddItem": "Add Item",
+  "liveUnassignedWarning": "Unassigned items: {amount} — tap names below each item.",
+  "@liveUnassignedWarning": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "liveEmptyTableHint": "Table is open! Add a pub round or scan a receipt whenever you are ready.",
+  "liveItemReceiptPaidBy": "{receiptLabel} • Paid by {payer}",
+  "@liveItemReceiptPaidBy": {
+    "placeholders": {
+      "receiptLabel": {
+        "type": "String"
+      },
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "liveErrorUpdatingItem": "Error updating item: {error}",
+  "@liveErrorUpdatingItem": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "liveServiceChargeTip": "Service Charge / Tip",
+  "liveCustomCurrency": "Custom {symbol}",
+  "@liveCustomCurrency": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
+  "liveSettlementsTitle": "Live Settlements",
+  "liveTotalLabel": "Total: {amount}",
+  "@liveTotalLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "liveAllSquare": "All square! Assign items above to see who owes whom.",
+  "liveTransferOwes": "{from} owes {to}",
+  "@liveTransferOwes": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "liveSettledTapDetails": "Settled • Tap for details",
+  "liveTapForBreakdown": "Tap for breakdown, QR & share",
+  "liveErrorUpdatingSettlement": "Error updating settlement: {error}",
+  "@liveErrorUpdatingSettlement": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "livePaidVsShareBreakdown": "Paid vs. Share Breakdown",
+  "liveShowPaymentQrButton": "Show Payment QR, Summary & Share",
+  "liveSaveToSavedBills": "Save to Saved Bills",
+  "liveUpdateSavedBill": "Update Saved Bill",
+  "liveScanningReceipt": "Scanning receipt...",
+  "myGroupsTitle": "My Group Trips",
+  "myGroupsArchiveButton": "Archive",
+  "myGroupsNewJoinButton": "New / Join",
+  "myGroupsArchivedTitle": "Archived Trips",
+  "myGroupsRenamedSuccess": "Group renamed to \"{name}\".",
+  "@myGroupsRenamedSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "myGroupsErrorRenaming": "Error renaming group: {error}",
+  "@myGroupsErrorRenaming": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "myGroupsDeleteConfirmContent": "This will permanently delete this closed trip and all its expenses from the archive. This action cannot be undone.",
+  "myGroupsDeletedSuccess": "Trip deleted from archive.",
+  "myGroupsErrorDeleting": "Error deleting trip: {error}",
+  "@myGroupsErrorDeleting": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "myGroupsErrorLoading": "Error loading groups",
+  "myGroupsArchiveEmpty": "Archive is empty.",
+  "myGroupsNoActiveTrips": "No active trips.",
+  "myGroupsUnknownTrip": "Unknown Trip",
+  "myGroupsPinLabel": "PIN: {pin}",
+  "@myGroupsPinLabel": {
+    "placeholders": {
+      "pin": {
+        "type": "String"
+      }
+    }
+  },
+  "myGroupsRenameTitle": "Rename Group",
+  "myGroupsDeleteTooltip": "Delete Group",
+  "myGroupsRenameHint": "Enter new group name",
+  "profileUnknownUser": "Unknown User",
+  "profileKeyNotFound": "ERROR: Key not found",
+  "profileDbReset": "Database Reset (Please Log Out)",
+  "profileErrorLoading": "Error loading profile",
+  "profileCopiedToClipboard": "{type} copied to clipboard",
+  "@profileCopiedToClipboard": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDeleteAccountTitle": "Delete Account?",
+  "profileDeleteAccountContent": "This will permanently delete your user profile and remove you from all active trips. This action cannot be undone.",
+  "profileDeletePermanently": "Delete Permanently",
+  "profileTitle": "Profile & Settings",
+  "profileDisplayName": "Display Name",
+  "profileRecoveryKey": "Recovery Key",
+  "profileRecoveryKeyHint": "Keep this key safe. You will need it to restore your account if you change your phone.",
+  "profileRegionCurrency": "Region & Currency",
+  "profileBankDetails": "Bank Details",
+  "profileBankDetailsSubtitle": "Manage account for receiving money",
+  "profileTermsTitle": "Terms & Disclaimer",
+  "profileTermsSubtitle": "How QuidSplit works & payment rules",
+  "profileAboutStudioSubtitle": "Our story, website & other apps",
+  "profileLogOut": "Log Out",
+  "profileDeleteAccount": "Delete Account",
+  "quickSplitDefaultBillTitle": "Bill - {date}",
+  "@quickSplitDefaultBillTitle": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitStartLiveTitle": "Start Live Table",
+  "quickSplitGoLive": "Go Live",
+  "quickSplitDefaultHost": "Host",
+  "quickSplitReceiptOne": "Receipt 1",
+  "quickSplitErrorStartingLive": "Could not start live table: {error}",
+  "@quickSplitErrorStartingLive": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitJoinLiveTitle": "Join Live Table",
+  "quickSplitTableCodeLabel": "6-Character Table Code",
+  "quickSplitTableCodeHint": "e.g. X7K9P2",
+  "quickSplitScanQr": "Scan QR",
+  "quickSplitYourNameLabel": "Your Name",
+  "quickSplitYourNameHint": "e.g. Aga, Mark",
+  "quickSplitEnterCodeAndName": "Enter the table code and your name.",
+  "quickSplitJoinButton": "Join",
+  "quickSplitSaveBill": "Save Bill",
+  "quickSplitSavedSuccess": "Saved \"{title}\"! Track payments anytime in Saved Bills.",
+  "@quickSplitSavedSuccess": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitErrorSavingBill": "Error saving bill: {error}",
+  "@quickSplitErrorSavingBill": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitUpdatedSuccess": "Saved bill updated!",
+  "quickSplitErrorUpdatingBill": "Error updating bill: {error}",
+  "@quickSplitErrorUpdatingBill": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitRenameSavedBill": "Rename Saved Bill",
+  "quickSplitRenamedSuccess": "Renamed to \"{title}\".",
+  "@quickSplitRenamedSuccess": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitErrorRenamingBill": "Error renaming bill: {error}",
+  "@quickSplitErrorRenamingBill": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitErrorUpdatingPayment": "Error updating payment status: {error}",
+  "@quickSplitErrorUpdatingPayment": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitStartNewBillTitle": "Start a New Bill?",
+  "quickSplitClearBillTitle": "Clear Current Bill?",
+  "quickSplitStartNewBillContent": "This will clear the screen for a fresh bill. Your saved bill \"{title}\" will stay safe in Saved Bills.",
+  "@quickSplitStartNewBillContent": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitClearBillContent": "This will remove all items and reset the bill.",
+  "quickSplitNewBillButton": "New Bill",
+  "quickSplitClearButton": "Clear",
+  "quickSplitNewReceiptScanned": "New Receipt Scanned",
+  "quickSplitFoundItemsPrompt": "Found {count} item(s). Do you want to replace the current bill or add these items to it?",
+  "@quickSplitFoundItemsPrompt": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quickSplitAddToCurrent": "Add to Current",
+  "quickSplitReplaceBill": "Replace Bill",
+  "quickSplitScannedItemsSuccess": "Scanned {count} item(s)! Tap names below each item to assign.",
+  "@quickSplitScannedItemsSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quickSplitScanReceipt": "Scan Receipt",
+  "quickSplitTakePhotoSubtitle": "Use camera to scan paper receipt",
+  "quickSplitFriendNameHint": "Friend's Name (e.g., Aga, Mark)",
+  "quickSplitAlreadyAtTable": "{name} is already at the table.",
+  "@quickSplitAlreadyAtTable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitItemNameHint": "Item Name (e.g., Margherita Pizza)",
+  "quickSplitShareHeadingNamed": "QuidSplit ({title}) — Breakdown for {person}:",
+  "@quickSplitShareHeadingNamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "person": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitShareHeadingDefault": "QuidSplit Bill Breakdown for {person}:",
+  "@quickSplitShareHeadingDefault": {
+    "placeholders": {
+      "person": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitSplitWays": " (split {count} ways)",
+  "@quickSplitSplitWays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quickSplitShareTipLine": "- Service Charge / Tip: {amount}",
+  "@quickSplitShareTipLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitTotalToPay": "Total to pay {name}: {amount}",
+  "@quickSplitTotalToPay": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitPersonShareTitle": "{person}'s Share",
+  "@quickSplitPersonShareTitle": {
+    "placeholders": {
+      "person": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSplitShareBreakdownWhatsapp": "Share Breakdown (WhatsApp / SMS)",
+  "quickSplitBreakdownCopied": "Breakdown copied!",
+  "quickSplitSavedButton": "Saved",
+  "quickSplitStartNewBillTooltip": "Start New Bill",
+  "quickSplitClearBillTooltip": "Clear Bill",
+  "quickSplitSavedBillFallback": "Saved Bill",
+  "quickSplitUnsavedEdits": "Unsaved edits — tap \"Save Changes\" below",
+  "quickSplitSyncedLive": "Synced with Live Table • Paid ticks update live",
+  "quickSplitSavedInHistory": "Saved in history • Paid ticks sync automatically",
+  "quickSplitJoinLive": "Join Live",
+  "quickSplitPeopleAtTable": "People at the Table",
+  "quickSplitUnassignedTip": "Tip: Always check scanned items against the receipt total — folds or glare can occasionally misread a digit.",
+  "quickSplitEmptyHint": "Scan a paper receipt, add items manually, or tap Go Live to open a live table right away.",
+  "quickSplitSummaryTitle": "Split Summary",
+  "quickSplitPaidTapBreakdown": "Paid • Tap for breakdown",
+  "quickSplitTapQrWhatsapp": "Tap for QR & WhatsApp breakdown",
+  "quickSplitNothingAssigned": "Nothing assigned yet",
+  "quickSplitSaveChanges": "Save Changes",
+  "quickSplitSupportTitle": "Saved you some pub math?",
+  "quickSplitSupportSubtitle": "Keep QuidSplit ad-free — buy the creator a pint",
+  "quickSplitScanTableQrTitle": "Scan Table QR",
+  "quickSplitScanTableQrHint": "Point your camera at the host's QuidSplit table QR code.",
+  "quickSplitBillNameHint": "Bill Name (e.g., Nando's, Pub Night)",
+  "savedBillsDeleteConfirmContent": "This will permanently remove this saved bill from your history. This action cannot be undone.",
+  "savedBillsDeletedSuccess": "Saved bill deleted.",
+  "savedBillsErrorDeleting": "Error deleting bill: {error}",
+  "@savedBillsErrorDeleting": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "savedBillsNoFriendsAssigned": "No friends assigned",
+  "savedBillsAllSettled": "All Settled ({paid}/{total})",
+  "@savedBillsAllSettled": {
+    "placeholders": {
+      "paid": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "savedBillsTitle": "Saved Bills",
+  "savedBillsErrorLoading": "Error loading saved bills: {error}",
+  "@savedBillsErrorLoading": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "savedBillsEmptyTitle": "No saved bills yet.",
+  "savedBillsEmptySubtitle": "Split a receipt and tap \"Save Bill\" to keep track of who paid you back.",
+  "savedBillsMeta": "{date} • {items} item(s) • {people} people",
+  "@savedBillsMeta": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "items": {
+        "type": "int"
+      },
+      "people": {
+        "type": "int"
+      }
+    }
+  },
+  "savedBillsDeleteTooltip": "Delete Saved Bill",
+  "supportTipCoffeeTitle": "Buy a Coffee",
+  "supportTipCoffeeSubtitle": "Fuel a late-night coding session",
+  "supportTipPintTitle": "Buy a UK Pint",
+  "supportTipPintSubtitle": "Cheers from PaG Studio!",
+  "supportTipMealTitle": "Treat to a Meal",
+  "supportTipMealSubtitle": "Keep servers & updates running strong",
+  "supportPurchaseError": "Purchase could not be completed.",
+  "supportStoreNotReady": "Store tips are currently being set up. Thank you for wanting to support us!",
+  "supportCheckoutError": "Unable to start checkout right now.",
+  "supportThankYouTitle": "Thank You!",
+  "supportThankYouMessage": "Your support means the world to an independent developer and helps keep QuidSplit completely free and ad-free for everyone.",
+  "supportYouAreWelcome": "You are welcome!",
+  "supportTitle": "Support QuidSplit",
+  "supportNoAdsTitle": "No Ads. No Subscriptions.",
+  "supportParagraph1": "QuidSplit is built by an independent developer with a simple promise: no intrusive ads, no mandatory accounts, and no paywalls when you are just trying to split a bill with friends.",
+  "supportParagraph2": "We are able to keep the app completely ad-free thanks to voluntary tips from users like you. If QuidSplit saved you time today, you can treat the creator to a coffee, a pint, or a meal below.",
+  "supportChooseTip": "Choose a Tip",
+  "supportDisclaimer": "This is a 100% optional one-time tip processed securely via your app store account. It does not unlock extra features or start a subscription.",
+  "termsErrorSaving": "Error saving acceptance: {error}",
+  "@termsErrorSaving": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "termsCardDisclaimerTitle": "Terms of Use & Disclaimer",
+  "termsCardDisclaimerBody": "QuidSplit (by PaG Studio) is strictly a bill-splitting calculator and QR/link generator. We are not a bank or a payment institution, and we never hold, receive, or process your funds directly.",
+  "termsCard1Title": "1. Quick Bill Split (OCR & Itemised)",
+  "termsCard1Body": "Scan paper receipts or enter items manually, assign dishes and drinks to people at the table, and calculate proportional service charges or tips. Text recognition runs locally on your device, and final reimbursements take place outside QuidSplit via your own banking app or payment link.",
+  "termsCard2Title": "2. Free Bank Transfer (QR / Link)",
+  "termsCard2Body": "QuidSplit generates a QR code or payment link for direct transfers with no amount or usage limits. To use this feature, you need an account with Revolut, Monzo, Starling Bank, or PayPal, as those providers execute the actual transfer outside our app.",
+  "termsCard3Title": "3. Group Trips & Bank Details",
+  "termsCard3Body": "Group Trips tracks shared expenses and calculates who owes whom. Final settlements take place outside QuidSplit—either via Revolut, Monzo, Starling Bank, or PayPal, or by making a standard bank transfer in your own banking app. To make standard bank transfers easier, the app may display the recipient's Sort Code and Account Number (only if they choose to save them in their profile).",
+  "termsVersionFooter": "Terms Version {version} • PaG Studio • Made in the UK 🇬🇧",
+  "@termsVersionFooter": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "termsHeaderReadOnlySubtitle": "HOW QUIDSPLIT WORKS",
+  "termsHeaderAcceptSubtitle": "PLEASE READ & ACCEPT TO CONTINUE",
+  "termsCheckboxLabel": "I understand how QuidSplit works and accept the Terms & Disclaimer above.",
+  "termsAcceptContinueButton": "Accept & Continue",
+  "welcomeEnterDisplayName": "Please enter your display name.",
+  "welcomeEnterRecoveryKey": "Please enter your Recovery Key.",
+  "welcomeRestoreAccountTitle": "Restore Account",
+  "welcomeTitle": "Welcome",
+  "welcomeRestoreSubtitle": "Paste your 16-character recovery key.",
+  "welcomeSubtitle": "How should your friends call you?",
+  "welcomeDisplayNameHint": "Display Name (e.g. Paul)",
+  "welcomeRestoreButton": "Restore",
+  "welcomeCreateNewAccount": "I don't have a key. Create new account.",
+  "welcomeRestoreViaKey": "Already have an account? Restore via Key",
+  "supportBannerDefaultTitle": "Enjoying QuidSplit ad-free?",
+  "supportBannerDefaultSubtitle": "Buy the indie creator a coffee or a pint",
+  "profileLanguageTitle": "Language",
+  "profileSelectLanguageTitle": "Select Language"
+}

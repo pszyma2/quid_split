@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import '../l10n/app_localizations.dart';
 
 class _TipOption {
   final String productId;
@@ -28,32 +29,11 @@ class SupportScreen extends StatefulWidget {
 }
 
 class _SupportScreenState extends State<SupportScreen> {
-  static const List<_TipOption> _tipOptions = [
-    _TipOption(
-      productId: 'quidsplit_tip_coffee',
-      title: 'Buy a Coffee',
-      subtitle: 'Fuel a late-night coding session',
-      fallbackPrice: '£2.99',
-      icon: Icons.coffee_rounded,
-      accentColor: Color(0xFF0284C7),
-    ),
-    _TipOption(
-      productId: 'quidsplit_tip_pint',
-      title: 'Buy a UK Pint',
-      subtitle: 'Cheers from PaG Studio!',
-      fallbackPrice: '£4.99',
-      icon: Icons.sports_bar_rounded,
-      accentColor: Color(0xFFD97706),
-    ),
-    _TipOption(
-      productId: 'quidsplit_tip_meal',
-      title: 'Treat to a Meal',
-      subtitle: 'Keep servers & updates running strong',
-      fallbackPrice: '£14.99',
-      icon: Icons.restaurant_rounded,
-      accentColor: Color(0xFF10B981),
-    ),
-  ];
+  static const Set<String> _productIds = {
+    'quidsplit_tip_coffee',
+    'quidsplit_tip_pint',
+    'quidsplit_tip_meal',
+  };
 
   final InAppPurchase _iap = InAppPurchase.instance;
   late final StreamSubscription<List<PurchaseDetails>> _subscription;
@@ -62,6 +42,35 @@ class _SupportScreenState extends State<SupportScreen> {
   bool _isStoreAvailable = false;
   bool _isLoadingProducts = true;
   String? _purchasingProductId;
+
+  List<_TipOption> _buildTipOptions(AppLocalizations l10n) {
+    return [
+      _TipOption(
+        productId: 'quidsplit_tip_coffee',
+        title: l10n.supportTipCoffeeTitle,
+        subtitle: l10n.supportTipCoffeeSubtitle,
+        fallbackPrice: '£2.99',
+        icon: Icons.coffee_rounded,
+        accentColor: const Color(0xFF0284C7),
+      ),
+      _TipOption(
+        productId: 'quidsplit_tip_pint',
+        title: l10n.supportTipPintTitle,
+        subtitle: l10n.supportTipPintSubtitle,
+        fallbackPrice: '£4.99',
+        icon: Icons.sports_bar_rounded,
+        accentColor: const Color(0xFFD97706),
+      ),
+      _TipOption(
+        productId: 'quidsplit_tip_meal',
+        title: l10n.supportTipMealTitle,
+        subtitle: l10n.supportTipMealSubtitle,
+        fallbackPrice: '£14.99',
+        icon: Icons.restaurant_rounded,
+        accentColor: const Color(0xFF10B981),
+      ),
+    ];
+  }
 
   @override
   void initState() {
@@ -97,10 +106,8 @@ class _SupportScreenState extends State<SupportScreen> {
         return;
       }
 
-      final Set<String> ids =
-          _tipOptions.map((option) => option.productId).toSet();
       final ProductDetailsResponse response =
-          await _iap.queryProductDetails(ids);
+          await _iap.queryProductDetails(_productIds);
 
       final Map<String, ProductDetails> loaded = {};
       for (final ProductDetails product in response.productDetails) {
@@ -135,10 +142,11 @@ class _SupportScreenState extends State<SupportScreen> {
       } else {
         if (purchaseDetails.status == PurchaseStatus.error) {
           if (mounted) {
+            final l10n = AppLocalizations.of(context)!;
             setState(() => _purchasingProductId = null);
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Purchase could not be completed.'),
+              SnackBar(
+                content: Text(l10n.supportPurchaseError),
               ),
             );
           }
@@ -166,13 +174,12 @@ class _SupportScreenState extends State<SupportScreen> {
       return;
     }
 
+    final l10n = AppLocalizations.of(context)!;
     final ProductDetails? product = _storeProducts[option.productId];
     if (!_isStoreAvailable || product == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Store tips are currently being set up. Thank you for wanting to support us!',
-          ),
+        SnackBar(
+          content: Text(l10n.supportStoreNotReady),
         ),
       );
       return;
@@ -193,8 +200,8 @@ class _SupportScreenState extends State<SupportScreen> {
       if (mounted) {
         setState(() => _purchasingProductId = null);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Unable to start checkout right now.'),
+          SnackBar(
+            content: Text(l10n.supportCheckoutError),
           ),
         );
       }
@@ -202,23 +209,29 @@ class _SupportScreenState extends State<SupportScreen> {
   }
 
   void _showThankYouDialog() {
+    final l10n = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.favorite_rounded, color: Color(0xFFEF4444), size: 26),
-            SizedBox(width: 10),
+            const Icon(
+              Icons.favorite_rounded,
+              color: Color(0xFFEF4444),
+              size: 26,
+            ),
+            const SizedBox(width: 10),
             Text(
-              'Thank You!',
-              style: TextStyle(fontWeight: FontWeight.bold),
+              l10n.supportThankYouTitle,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ],
         ),
-        content: const Text(
-          'Your support means the world to an independent developer and helps keep QuidSplit completely free and ad-free for everyone.',
-          style: TextStyle(fontSize: 14.5, height: 1.45),
+        content: Text(
+          l10n.supportThankYouMessage,
+          style: const TextStyle(fontSize: 14.5, height: 1.45),
         ),
         actions: [
           ElevatedButton(
@@ -230,7 +243,7 @@ class _SupportScreenState extends State<SupportScreen> {
               ),
             ),
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('You are welcome!'),
+            child: Text(l10n.supportYouAreWelcome),
           ),
         ],
       ),
@@ -346,15 +359,20 @@ class _SupportScreenState extends State<SupportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     const Color navyAccent = Color(0xFF0F172A);
     const Color studioBlueAccent = Color(0xFF0284C7);
+    final List<_TipOption> tipOptions = _buildTipOptions(l10n);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text(
-          'Support QuidSplit',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        title: Text(
+          l10n.supportTitle,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
         ),
         backgroundColor: navyAccent,
         iconTheme: const IconThemeData(color: Colors.white),
@@ -387,10 +405,10 @@ class _SupportScreenState extends State<SupportScreen> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'No Ads. No Subscriptions.',
-                            style: TextStyle(
+                            l10n.supportNoAdsTitle,
+                            style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: navyAccent,
@@ -400,18 +418,18 @@ class _SupportScreenState extends State<SupportScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    const Text(
-                      'QuidSplit is built by an independent developer with a simple promise: no intrusive ads, no mandatory accounts, and no paywalls when you are just trying to split a bill with friends.',
-                      style: TextStyle(
+                    Text(
+                      l10n.supportParagraph1,
+                      style: const TextStyle(
                         fontSize: 14,
                         height: 1.5,
                         color: Color(0xFF334155),
                       ),
                     ),
                     const SizedBox(height: 10),
-                    const Text(
-                      'We are able to keep the app completely ad-free thanks to voluntary tips from users like you. If QuidSplit saved you time today, you can treat the creator to a coffee, a pint, or a meal below.',
-                      style: TextStyle(
+                    Text(
+                      l10n.supportParagraph2,
+                      style: const TextStyle(
                         fontSize: 14,
                         height: 1.5,
                         color: Color(0xFF334155),
@@ -421,9 +439,9 @@ class _SupportScreenState extends State<SupportScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
-                'Choose a Tip',
-                style: TextStyle(
+              Text(
+                l10n.supportChooseTip,
+                style: const TextStyle(
                   fontSize: 14,
                   color: Colors.grey,
                   fontWeight: FontWeight.w600,
@@ -436,12 +454,12 @@ class _SupportScreenState extends State<SupportScreen> {
                   child: Center(child: CircularProgressIndicator()),
                 )
               else
-                ..._tipOptions.map(_buildTipCard),
+                ...tipOptions.map(_buildTipCard),
               const SizedBox(height: 8),
-              const Text(
-                'This is a 100% optional one-time tip processed securely via your app store account. It does not unlock extra features or start a subscription.',
+              Text(
+                l10n.supportDisclaimer,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 12,
                   height: 1.4,
                   color: Colors.grey,

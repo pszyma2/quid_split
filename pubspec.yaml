@@ -10,6 +10,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
 
   cupertino_icons: ^1.0.8
   qr_flutter: ^4.1.0
@@ -34,9 +37,11 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  generate: true
 
   assets:
     - assets/images/
+
 flutter_launcher_icons:
   image_path: "assets/images/icon_original.png"
   android: true

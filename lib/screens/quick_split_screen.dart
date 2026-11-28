@@ -3,11 +3,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import '../l10n/app_localizations.dart';
 import '../models/live_bill_session.dart';
 import '../models/quick_split_bill.dart';
 import '../services/live_bill_service.dart';
@@ -64,21 +66,6 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   String _mySortCode = '';
   String _myAccountNumber = '';
   String _myPaymentLink = '';
-
-  static const List<String> _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
 
   @override
   void initState() {
@@ -161,11 +148,10 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
     });
   }
 
-  String _defaultBillTitle() {
+  String _defaultBillTitle(AppLocalizations l10n, String locale) {
     final now = DateTime.now();
-    final day = now.day.toString().padLeft(2, '0');
-    final month = _months[now.month - 1];
-    return 'Bill - $day $month ${now.year}';
+    final formattedDate = DateFormat('dd MMM yyyy', locale).format(now);
+    return l10n.quickSplitDefaultBillTitle(formattedDate);
   }
 
   Future<void> _loadCurrentUserPaymentDetails() async {
@@ -272,12 +258,15 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   }
 
   Future<void> _handleGoLive() async {
+    final l10n = AppLocalizations.of(context)!;
+    final locale = Localizations.localeOf(context).languageCode;
+
     final String? enteredTitle = await showDialog<String>(
       context: context,
       builder: (dialogContext) => _BillTitleDialog(
-        titleText: 'Start Live Table',
-        confirmLabel: 'Go Live',
-        initialTitle: _currentBillTitle ?? _defaultBillTitle(),
+        titleText: l10n.quickSplitStartLiveTitle,
+        confirmLabel: l10n.quickSplitGoLive,
+        initialTitle: _currentBillTitle ?? _defaultBillTitle(l10n, locale),
         primaryColor: _primaryColor,
       ),
     );
@@ -287,7 +276,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
     setState(() => _isStartingLive = true);
     try {
       final String hostName =
-          _myName.isNotEmpty && _myName != 'Me' ? _myName : 'Host';
+          _myName.isNotEmpty && _myName != 'Me' ? _myName : l10n.quickSplitDefaultHost;
 
       final List<String> cleanPeople =
           _people.where((p) => p.isNotEmpty && p != 'You').toList();
@@ -304,7 +293,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
               assignedTo: item.assignedTo
                   .where((p) => p != 'You')
                   .toList(),
-              receiptLabel: 'Receipt 1',
+              receiptLabel: l10n.quickSplitReceiptOne,
               paidBy: hostName,
             ),
           )
@@ -336,7 +325,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not start live table: $e')),
+          SnackBar(content: Text(l10n.quickSplitErrorStartingLive(e.toString()))),
         );
       }
     } finally {
@@ -345,6 +334,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   }
 
   Future<void> _showJoinLiveDialog() async {
+    final l10n = AppLocalizations.of(context)!;
     final TextEditingController codeController = TextEditingController();
     final TextEditingController nameController = TextEditingController(
       text: _myName.isNotEmpty && _myName != 'Me' ? _myName : '',
@@ -356,7 +346,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text('Join Live Table'),
+          title: Text(l10n.quickSplitJoinLiveTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -365,10 +355,10 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                 autofocus: true,
                 textCapitalization: TextCapitalization.characters,
                 maxLength: 6,
-                decoration: const InputDecoration(
-                  labelText: '6-Character Table Code',
-                  hintText: 'e.g. X7K9P2',
-                  prefixIcon: Icon(Icons.tag),
+                decoration: InputDecoration(
+                  labelText: l10n.quickSplitTableCodeLabel,
+                  hintText: l10n.quickSplitTableCodeHint,
+                  prefixIcon: const Icon(Icons.tag),
                   counterText: '',
                 ),
               ),
@@ -385,7 +375,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                   ),
                   icon: Icon(Icons.qr_code_scanner, color: _primaryColor, size: 18),
                   label: Text(
-                    'Scan QR',
+                    l10n.quickSplitScanQr,
                     style: TextStyle(
                       color: _darkColor,
                       fontWeight: FontWeight.bold,
@@ -413,10 +403,10 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
               TextField(
                 controller: nameController,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Your Name',
-                  hintText: 'e.g. Aga, Mark',
-                  prefixIcon: Icon(Icons.person_outline),
+                decoration: InputDecoration(
+                  labelText: l10n.quickSplitYourNameLabel,
+                  hintText: l10n.quickSplitYourNameHint,
+                  prefixIcon: const Icon(Icons.person_outline),
                 ),
               ),
             ],
@@ -424,7 +414,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
           actions: [
             TextButton(
               onPressed: isJoining ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
+              child: Text(l10n.commonCancel),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
@@ -435,8 +425,8 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                       final name = nameController.text.trim();
                       if (code.length < 4 || name.isEmpty) {
                         ScaffoldMessenger.of(this.context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Enter the table code and your name.'),
+                          SnackBar(
+                            content: Text(l10n.quickSplitEnterCodeAndName),
                           ),
                         );
                         return;
@@ -481,9 +471,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                         strokeWidth: 2,
                       ),
                     )
-                  : const Text(
-                      'Join',
-                      style: TextStyle(color: Colors.white),
+                  : Text(
+                      l10n.quickSplitJoinButton,
+                      style: const TextStyle(color: Colors.white),
                     ),
             ),
           ],
@@ -516,14 +506,16 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
 
   Future<void> _handleSaveOrUpdateBill() async {
     if (_items.isEmpty) return;
+    final l10n = AppLocalizations.of(context)!;
+    final locale = Localizations.localeOf(context).languageCode;
 
     if (_currentBillId == null) {
       final String? enteredTitle = await showDialog<String>(
         context: context,
         builder: (dialogContext) => _BillTitleDialog(
-          titleText: 'Save Bill',
-          confirmLabel: 'Save',
-          initialTitle: _defaultBillTitle(),
+          titleText: l10n.quickSplitSaveBill,
+          confirmLabel: l10n.commonSave,
+          initialTitle: _defaultBillTitle(l10n, locale),
           primaryColor: _primaryColor,
         ),
       );
@@ -545,15 +537,13 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Saved "$enteredTitle"! Track payments anytime in Saved Bills.',
-            ),
+            content: Text(l10n.quickSplitSavedSuccess(enteredTitle)),
           ),
         );
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error saving bill: $e')),
+            SnackBar(content: Text(l10n.quickSplitErrorSavingBill(e.toString()))),
           );
         }
       } finally {
@@ -564,18 +554,18 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       try {
         final billModel = _buildCurrentBillModel(
           id: _currentBillId!,
-          title: _currentBillTitle ?? _defaultBillTitle(),
+          title: _currentBillTitle ?? _defaultBillTitle(l10n, locale),
         );
         await _quickSplitService.updateBill(billModel);
         if (!mounted) return;
         setState(() => _hasUnsavedChanges = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Saved bill updated!')),
+          SnackBar(content: Text(l10n.quickSplitUpdatedSuccess)),
         );
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error updating bill: $e')),
+            SnackBar(content: Text(l10n.quickSplitErrorUpdatingBill(e.toString()))),
           );
         }
       } finally {
@@ -586,13 +576,15 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
 
   Future<void> _renameCurrentSavedBill() async {
     if (_currentBillId == null) return;
+    final l10n = AppLocalizations.of(context)!;
+    final locale = Localizations.localeOf(context).languageCode;
 
     final String? newTitle = await showDialog<String>(
       context: context,
       builder: (dialogContext) => _BillTitleDialog(
-        titleText: 'Rename Saved Bill',
-        confirmLabel: 'Save',
-        initialTitle: _currentBillTitle ?? _defaultBillTitle(),
+        titleText: l10n.quickSplitRenameSavedBill,
+        confirmLabel: l10n.commonSave,
+        initialTitle: _currentBillTitle ?? _defaultBillTitle(l10n, locale),
         primaryColor: _primaryColor,
       ),
     );
@@ -606,19 +598,20 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       if (mounted) {
         setState(() => _currentBillTitle = newTitle);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Renamed to "$newTitle".')),
+          SnackBar(content: Text(l10n.quickSplitRenamedSuccess(newTitle))),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error renaming bill: $e')),
+          SnackBar(content: Text(l10n.quickSplitErrorRenamingBill(e.toString()))),
         );
       }
     }
   }
 
   Future<void> _togglePersonPaid(String person, bool isPaid) async {
+    final l10n = AppLocalizations.of(context)!;
     setState(() {
       if (isPaid) {
         _paidPeople.add(person);
@@ -644,7 +637,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
             }
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error updating payment status: $e')),
+            SnackBar(
+              content: Text(l10n.quickSplitErrorUpdatingPayment(e.toString())),
+            ),
           );
         }
       }
@@ -652,21 +647,26 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   }
 
   void _confirmClearOrNewBill() {
+    final l10n = AppLocalizations.of(context)!;
     final bool isSaved = _currentBillId != null;
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(isSaved ? 'Start a New Bill?' : 'Clear Current Bill?'),
+        title: Text(
+          isSaved
+              ? l10n.quickSplitStartNewBillTitle
+              : l10n.quickSplitClearBillTitle,
+        ),
         content: Text(
           isSaved
-              ? 'This will clear the screen for a fresh bill. Your saved bill "$_currentBillTitle" will stay safe in Saved Bills.'
-              : 'This will remove all items and reset the bill.',
+              ? l10n.quickSplitStartNewBillContent(_currentBillTitle ?? '')
+              : l10n.quickSplitClearBillContent,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
@@ -675,7 +675,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
               _resetToNewBill();
             },
             child: Text(
-              isSaved ? 'New Bill' : 'Clear',
+              isSaved
+                  ? l10n.quickSplitNewBillButton
+                  : l10n.quickSplitClearButton,
               style: const TextStyle(color: Colors.white),
             ),
           ),
@@ -685,6 +687,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   }
 
   Future<void> _scanReceipt(ImageSource source) async {
+    final l10n = AppLocalizations.of(context)!;
     try {
       final XFile? pickedFile = await _imagePicker.pickImage(
         source: source,
@@ -702,11 +705,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
 
       if (result.items.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not read items clearly. Try better lighting or add items manually.',
-            ),
-          ),
+          SnackBar(content: Text(l10n.liveScanNoItemsError)),
         );
         return;
       }
@@ -720,27 +719,27 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
-            title: const Text('New Receipt Scanned'),
+            title: Text(l10n.quickSplitNewReceiptScanned),
             content: Text(
-              'Found ${result.items.length} item(s). Do you want to replace the current bill or add these items to it?',
+              l10n.quickSplitFoundItemsPrompt(result.items.length),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, 'cancel'),
-                child: const Text('Cancel'),
+                child: Text(l10n.commonCancel),
               ),
               OutlinedButton(
                 onPressed: () => Navigator.pop(dialogContext, 'add'),
-                child: const Text('Add to Current'),
+                child: Text(l10n.quickSplitAddToCurrent),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _primaryColor,
                 ),
                 onPressed: () => Navigator.pop(dialogContext, 'replace'),
-                child: const Text(
-                  'Replace Bill',
-                  style: TextStyle(color: Colors.white),
+                child: Text(
+                  l10n.quickSplitReplaceBill,
+                  style: const TextStyle(color: Colors.white),
                 ),
               ),
             ],
@@ -789,14 +788,14 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Scanned ${result.items.length} item(s)! Tap names below each item to assign.',
+            l10n.quickSplitScannedItemsSuccess(result.items.length),
           ),
         ),
       );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error scanning receipt: $e')),
+          SnackBar(content: Text(l10n.liveErrorScanningReceipt(e.toString()))),
         );
       }
     } finally {
@@ -805,6 +804,8 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   }
 
   void _showScanSourceSheet() {
+    final l10n = AppLocalizations.of(context)!;
+
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -816,9 +817,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Scan Receipt',
-                style: TextStyle(
+              Text(
+                l10n.quickSplitScanReceipt,
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF0F172A),
@@ -830,11 +831,11 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                   backgroundColor: _primaryColor.withValues(alpha: 0.12),
                   child: Icon(Icons.camera_alt, color: _primaryColor),
                 ),
-                title: const Text(
-                  'Take a Photo',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                title: Text(
+                  l10n.liveTakePhoto,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                subtitle: const Text('Use camera to scan paper receipt'),
+                subtitle: Text(l10n.quickSplitTakePhotoSubtitle),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _scanReceipt(ImageSource.camera);
@@ -845,11 +846,11 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                   backgroundColor: _darkColor.withValues(alpha: 0.1),
                   child: Icon(Icons.photo_library, color: _darkColor),
                 ),
-                title: const Text(
-                  'Choose from Gallery',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                title: Text(
+                  l10n.liveChooseGallery,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                subtitle: const Text('Pick an existing receipt photo'),
+                subtitle: Text(l10n.liveChooseGallerySubtitle),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _scanReceipt(ImageSource.gallery);
@@ -863,19 +864,19 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.grey.shade200),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.info_outline,
                       size: 18,
                       color: Color(0xFF64748B),
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Tip: Always double-check scanned items against the receipt total — folds, glare, or faint print can occasionally misread a digit. Tap any item to edit.',
-                        style: TextStyle(
+                        l10n.liveScanTip,
+                        style: const TextStyle(
                           fontSize: 12,
                           color: Color.fromARGB(255, 228, 40, 11),
                           height: 1.35,
@@ -893,19 +894,20 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   }
 
   void _showAddPersonDialog() {
+    final l10n = AppLocalizations.of(context)!;
     final TextEditingController controller = TextEditingController();
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Add Person'),
+        title: Text(l10n.groupAddPerson),
         content: TextField(
           controller: controller,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Friend\'s Name (e.g., Aga, Mark)',
-            prefixIcon: Icon(Icons.person_add_alt_1),
+          decoration: InputDecoration(
+            labelText: l10n.quickSplitFriendNameHint,
+            prefixIcon: const Icon(Icons.person_add_alt_1),
           ),
           onSubmitted: (_) {
             final name = controller.text.trim();
@@ -921,7 +923,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
@@ -930,7 +932,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
               if (name.isEmpty) return;
               if (_people.contains(name)) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('$name is already at the table.')),
+                  SnackBar(content: Text(l10n.quickSplitAlreadyAtTable(name))),
                 );
                 return;
               }
@@ -940,7 +942,10 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
               });
               Navigator.pop(dialogContext);
             },
-            child: const Text('Add', style: TextStyle(color: Colors.white)),
+            child: Text(
+              l10n.commonAdd,
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -959,6 +964,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   }
 
   void _showAddOrEditItemDialog({BillItem? existingItem}) {
+    final l10n = AppLocalizations.of(context)!;
     final TextEditingController nameController =
         TextEditingController(text: existingItem?.name ?? '');
     final TextEditingController priceController = TextEditingController(
@@ -969,7 +975,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(existingItem == null ? 'Add Item' : 'Edit Item'),
+        title: Text(existingItem == null ? l10n.liveAddItem : l10n.liveEditItem),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -977,8 +983,8 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
               controller: nameController,
               autofocus: true,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Item Name (e.g., Margherita Pizza)',
+              decoration: InputDecoration(
+                labelText: l10n.quickSplitItemNameHint,
               ),
             ),
             const SizedBox(height: 16),
@@ -988,9 +994,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                 decimal: true,
                 signed: true,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Price (£) — use minus for discount',
-                prefixIcon: Icon(Icons.currency_pound),
+              decoration: InputDecoration(
+                labelText: l10n.livePriceDiscountHint('£'),
+                prefixIcon: const Icon(Icons.currency_pound),
               ),
             ),
           ],
@@ -1007,11 +1013,11 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                 Navigator.pop(dialogContext);
               },
               icon: const Icon(Icons.delete, size: 18),
-              label: const Text('Delete'),
+              label: Text(l10n.commonDelete),
             ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
@@ -1040,7 +1046,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
               Navigator.pop(dialogContext);
             },
             child: Text(
-              existingItem == null ? 'Add' : 'Save',
+              existingItem == null ? l10n.commonAdd : l10n.commonSave,
               style: const TextStyle(color: Colors.white),
             ),
           ),
@@ -1050,6 +1056,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   }
 
   void _showCustomTipDialog() {
+    final l10n = AppLocalizations.of(context)!;
     final TextEditingController controller = TextEditingController(
       text: _customTipAmount > 0 ? _customTipAmount.toStringAsFixed(2) : '',
     );
@@ -1058,20 +1065,20 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Custom Service Charge / Tip'),
+        title: Text(l10n.liveCustomTipTitle),
         content: TextField(
           controller: controller,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Amount (£)',
-            prefixIcon: Icon(Icons.currency_pound),
+          decoration: InputDecoration(
+            labelText: l10n.transferAmountLabel('£'),
+            prefixIcon: const Icon(Icons.currency_pound),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
@@ -1092,49 +1099,52 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
               });
               Navigator.pop(dialogContext);
             },
-            child: const Text('Apply', style: TextStyle(color: Colors.white)),
+            child: Text(
+              l10n.commonApply,
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
     );
   }
 
-  String _buildShareBreakdownForPerson(String person) {
+  String _buildShareBreakdownForPerson(String person, AppLocalizations l10n) {
     final double grandTotal = _personGrandTotal(person);
     final double tip = _personProportionalTip(person);
     final StringBuffer sb = StringBuffer();
 
     final String heading =
         _currentBillTitle != null && _currentBillTitle!.isNotEmpty
-            ? 'QuidSplit ($_currentBillTitle) — Breakdown for $person:'
-            : 'QuidSplit Bill Breakdown for $person:';
+            ? l10n.quickSplitShareHeadingNamed(_currentBillTitle!, person)
+            : l10n.quickSplitShareHeadingDefault(person);
 
     sb.writeln(heading);
     for (final item in _items) {
       if (item.assignedTo.contains(person)) {
         final double share = item.price / item.assignedTo.length;
         final String splitNote = item.assignedTo.length > 1
-            ? ' (split ${item.assignedTo.length} ways)'
+            ? l10n.quickSplitSplitWays(item.assignedTo.length)
             : '';
         sb.writeln('- ${item.name}$splitNote: ${_formatPound(share)}');
       }
     }
     if (tip > 0) {
-      sb.writeln('- Service Charge / Tip: ${_formatPound(tip)}');
+      sb.writeln(l10n.quickSplitShareTipLine(_formatPound(tip)));
     }
-    sb.writeln('Total to pay $_myName: ${_formatPound(grandTotal)}');
+    sb.writeln(l10n.quickSplitTotalToPay(_myName, _formatPound(grandTotal)));
 
     if (_myPaymentLink.isNotEmpty) {
-      sb.writeln('\nPay online: $_myPaymentLink');
+      sb.writeln('\n${l10n.groupSharePayOnline(_myPaymentLink)}');
     }
     if (_mySortCode.isNotEmpty || _myAccountNumber.isNotEmpty) {
       final cleanSort = _mySortCode.replaceAll(RegExp(r'[^0-9]'), '');
       final displaySort = cleanSort.length >= 6
           ? '${cleanSort.substring(0, 2)}-${cleanSort.substring(2, 4)}-${cleanSort.substring(4, 6)}'
           : _mySortCode;
-      if (displaySort.isNotEmpty) sb.writeln('Sort Code: $displaySort');
+      if (displaySort.isNotEmpty) sb.writeln(l10n.groupShareSortCode(displaySort));
       if (_myAccountNumber.isNotEmpty) {
-        sb.writeln('Account: $_myAccountNumber');
+        sb.writeln(l10n.groupShareAccount(_myAccountNumber));
       }
     }
 
@@ -1142,9 +1152,10 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   }
 
   void _showPersonSettlementDialog(String person) {
+    final l10n = AppLocalizations.of(context)!;
     final double amount = _personGrandTotal(person);
     final String formattedAmount = _formatPound(amount);
-    final String shareMessage = _buildShareBreakdownForPerson(person);
+    final String shareMessage = _buildShareBreakdownForPerson(person, l10n);
 
     final String cleanSortCode = _mySortCode.replaceAll(RegExp(r'[^0-9]'), '');
     final String displaySortCode = cleanSortCode.length >= 6
@@ -1159,7 +1170,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          '$person\'s Share',
+          l10n.quickSplitPersonShareTitle(person),
           textAlign: TextAlign.center,
           style: TextStyle(fontWeight: FontWeight.w900, color: _darkColor),
         ),
@@ -1221,9 +1232,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Service Charge / Tip',
-                            style: TextStyle(
+                          Text(
+                            l10n.liveServiceChargeTip,
+                            style: const TextStyle(
                               fontSize: 13,
                               color: Color(0xFF64748B),
                             ),
@@ -1281,7 +1292,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                     children: [
                       if (displaySortCode.isNotEmpty)
                         Text(
-                          'Sort Code: $displaySortCode',
+                          l10n.groupShareSortCode(displaySortCode),
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             color: _darkColor,
@@ -1289,7 +1300,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                         ),
                       if (_myAccountNumber.isNotEmpty)
                         Text(
-                          'Account: $_myAccountNumber',
+                          l10n.groupShareAccount(_myAccountNumber),
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             color: _darkColor,
@@ -1310,9 +1321,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                     ),
                   ),
                   icon: const Icon(Icons.share, color: Colors.white, size: 18),
-                  label: const Text(
-                    'Share Breakdown (WhatsApp / SMS)',
-                    style: TextStyle(
+                  label: Text(
+                    l10n.quickSplitShareBreakdownWhatsapp,
+                    style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
                     ),
@@ -1337,7 +1348,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                   ),
                   icon: Icon(Icons.copy, color: _darkColor, size: 18),
                   label: Text(
-                    'Copy Text',
+                    l10n.liveCopyText,
                     style: TextStyle(
                       color: _darkColor,
                       fontWeight: FontWeight.bold,
@@ -1346,7 +1357,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: shareMessage));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Breakdown copied!')),
+                      SnackBar(content: Text(l10n.quickSplitBreakdownCopied)),
                     );
                   },
                 ),
@@ -1357,9 +1368,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text(
-              'Close',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            child: Text(
+              l10n.commonClose,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -1392,12 +1403,14 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Scaffold(
       backgroundColor: _bgColor,
       appBar: AppBar(
-        title: const Text(
-          'Quick Bill Split',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        title: Text(
+          l10n.homeQuickSplitTitle,
+          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
         backgroundColor: const Color(0xFFF59E0B),
         iconTheme: const IconThemeData(color: Colors.white),
@@ -1416,9 +1429,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                 ),
               ),
               icon: const Icon(Icons.receipt_long_outlined, size: 18),
-              label: const Text(
-                'Saved',
-                style: TextStyle(
+              label: Text(
+                l10n.quickSplitSavedButton,
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
                 ),
@@ -1432,7 +1445,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                     ? Icons.note_add_outlined
                     : Icons.delete_sweep_outlined,
               ),
-              tooltip: _currentBillId != null ? 'Start New Bill' : 'Clear Bill',
+              tooltip: _currentBillId != null
+                  ? l10n.quickSplitStartNewBillTooltip
+                  : l10n.quickSplitClearBillTooltip,
               onPressed: _confirmClearOrNewBill,
             ),
         ],
@@ -1470,7 +1485,8 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _currentBillTitle ?? 'Saved Bill',
+                                  _currentBillTitle ??
+                                      l10n.quickSplitSavedBillFallback,
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w800,
@@ -1479,10 +1495,10 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                 ),
                                 Text(
                                   _hasUnsavedChanges
-                                      ? 'Unsaved edits — tap "Save Changes" below'
+                                      ? l10n.quickSplitUnsavedEdits
                                       : (_liveSessionCode != null
-                                          ? 'Synced with Live Table • Paid ticks update live'
-                                          : 'Saved in history • Paid ticks sync automatically'),
+                                          ? l10n.quickSplitSyncedLive
+                                          : l10n.quickSplitSavedInHistory),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: Color(0xFF475569),
@@ -1497,7 +1513,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                               size: 20,
                               color: _darkColor,
                             ),
-                            tooltip: 'Rename Saved Bill',
+                            tooltip: l10n.quickSplitRenameSavedBill,
                             onPressed: _renameCurrentSavedBill,
                           ),
                         ],
@@ -1517,9 +1533,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                             Icons.document_scanner_outlined,
                             color: Colors.white,
                           ),
-                          label: const Text(
-                            'Scan Receipt',
-                            style: TextStyle(
+                          label: Text(
+                            l10n.quickSplitScanReceipt,
+                            style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
                             ),
@@ -1538,9 +1554,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                         child: ElevatedButton.icon(
                           onPressed: () => _showAddOrEditItemDialog(),
                           icon: const Icon(Icons.add, color: Colors.white),
-                          label: const Text(
-                            'Add Item',
-                            style: TextStyle(
+                          label: Text(
+                            l10n.liveAddItem,
+                            style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
                             ),
@@ -1581,7 +1597,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                   size: 18,
                                 ),
                           label: Text(
-                            'Go Live',
+                            l10n.quickSplitGoLive,
                             style: TextStyle(
                               color: _darkColor,
                               fontWeight: FontWeight.bold,
@@ -1607,7 +1623,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                             size: 18,
                           ),
                           label: Text(
-                            'Join Live',
+                            l10n.quickSplitJoinLive,
                             style: TextStyle(
                               color: _darkColor,
                               fontWeight: FontWeight.bold,
@@ -1646,7 +1662,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'People at the Table',
+                                l10n.quickSplitPeopleAtTable,
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
@@ -1661,7 +1677,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                   color: _primaryColor,
                                 ),
                                 label: Text(
-                                  'Add',
+                                  l10n.commonAdd,
                                   style: TextStyle(
                                     color: _primaryColor,
                                     fontWeight: FontWeight.bold,
@@ -1719,13 +1735,31 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text(
-                              'Unassigned items: ${_formatPound(_unassignedTotal)} — tap names below each item.',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.amber.shade900,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  l10n.liveUnassignedWarning(
+                                    _formatPound(_unassignedTotal),
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.amber.shade900,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  l10n.quickSplitUnassignedTip,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.red,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -1748,10 +1782,10 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                           color: Colors.grey.shade300,
                         ),
                         const SizedBox(height: 12),
-                        const Text(
-                          'Scan a paper receipt, add items manually, or tap Go Live to open a live table right away.',
+                        Text(
+                          l10n.quickSplitEmptyHint,
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             color: Color(0xFF64748B),
                             fontSize: 15,
                           ),
@@ -1835,7 +1869,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                   children: [
                                     FilterChip(
                                       label: Text(
-                                        'All',
+                                        l10n.historyFilterAll,
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,
@@ -1924,7 +1958,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                       MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      'Service Charge / Tip',
+                                      l10n.liveServiceChargeTip,
                                       style: TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w800,
@@ -1953,7 +1987,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                       label: Text(
                                         _useCustomTipAmount
                                             ? _formatPound(_customTipAmount)
-                                            : 'Custom £',
+                                            : l10n.liveCustomCurrency('£'),
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           color: _useCustomTipAmount
@@ -1977,7 +2011,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Split Summary',
+                              l10n.quickSplitSummaryTitle,
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w900,
@@ -1985,7 +2019,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                               ),
                             ),
                             Text(
-                              'Total: ${_formatPound(_grandTotal)}',
+                              l10n.liveTotalLabel(_formatPound(_grandTotal)),
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
@@ -2043,9 +2077,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                               subtitle: Text(
                                 total > 0
                                     ? (isPaid
-                                        ? 'Paid • Tap for breakdown'
-                                        : 'Tap for QR & WhatsApp breakdown')
-                                    : 'Nothing assigned yet',
+                                        ? l10n.quickSplitPaidTapBreakdown
+                                        : l10n.quickSplitTapQrWhatsapp)
+                                    : l10n.quickSplitNothingAssigned,
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: isPaid
@@ -2121,10 +2155,10 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                   ),
                             label: Text(
                               _currentBillId == null
-                                  ? 'Save Bill'
+                                  ? l10n.quickSplitSaveBill
                                   : (_hasUnsavedChanges
-                                      ? 'Save Changes'
-                                      : 'Update Saved Bill'),
+                                      ? l10n.quickSplitSaveChanges
+                                      : l10n.liveUpdateSavedBill),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 16,
@@ -2134,10 +2168,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        const SupportBanner(
-                          title: 'Saved you some pub math?',
-                          subtitle:
-                              'Keep QuidSplit ad-free — buy the creator a pint',
+                        SupportBanner(
+                          title: l10n.quickSplitSupportTitle,
+                          subtitle: l10n.quickSplitSupportSubtitle,
                         ),
                       ],
                     ),
@@ -2148,15 +2181,15 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
           if (_isScanning)
             Container(
               color: Colors.black.withValues(alpha: 0.45),
-              child: const Center(
+              child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    CircularProgressIndicator(color: Colors.white),
-                    SizedBox(height: 16),
+                    const CircularProgressIndicator(color: Colors.white),
+                    const SizedBox(height: 16),
                     Text(
-                      'Scanning receipt...',
-                      style: TextStyle(
+                      l10n.liveScanningReceipt,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -2209,12 +2242,14 @@ class _LiveQrScannerPageState extends State<_LiveQrScannerPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: const Text(
-          'Scan Table QR',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        title: Text(
+          l10n.quickSplitScanTableQrTitle,
+          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
         backgroundColor: const Color(0xFF0F172A),
         iconTheme: const IconThemeData(color: Colors.white),
@@ -2235,10 +2270,10 @@ class _LiveQrScannerPageState extends State<_LiveQrScannerPage> {
                 color: Colors.black.withValues(alpha: 0.7),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Text(
-                'Point your camera at the host\'s QuidSplit table QR code.',
+              child: Text(
+                l10n.quickSplitScanTableQrHint,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -2286,6 +2321,8 @@ class _BillTitleDialogState extends State<_BillTitleDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text(widget.titleText),
@@ -2295,7 +2332,7 @@ class _BillTitleDialogState extends State<_BillTitleDialog> {
         maxLength: 50,
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(
-          labelText: 'Bill Name (e.g., Nando\'s, Pub Night)',
+          labelText: l10n.quickSplitBillNameHint,
           counterText: '',
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
@@ -2315,7 +2352,7 @@ class _BillTitleDialogState extends State<_BillTitleDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(l10n.commonCancel),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(backgroundColor: widget.primaryColor),

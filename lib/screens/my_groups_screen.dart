@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../l10n/app_localizations.dart';
 import 'group_dashboard_screen.dart';
 import 'group_gateway_screen.dart';
 
@@ -14,15 +15,17 @@ class MyGroupsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: _primaryColor,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
-          'My Group Trips',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: Text(
+          l10n.myGroupsTitle,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         actions: [
           Padding(
@@ -45,9 +48,9 @@ class MyGroupsScreen extends StatelessWidget {
                 ),
               ),
               icon: const Icon(Icons.inventory_2_outlined, size: 18),
-              label: const Text(
-                'Archive',
-                style: TextStyle(
+              label: Text(
+                l10n.myGroupsArchiveButton,
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
                 ),
@@ -69,9 +72,9 @@ class MyGroupsScreen extends StatelessWidget {
         },
         backgroundColor: _darkColor,
         icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text(
-          'New / Join',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        label: Text(
+          l10n.myGroupsNewJoinButton,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -85,15 +88,17 @@ class ArchivedGroupsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: _primaryColor,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
-          'Archived Trips',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: Text(
+          l10n.myGroupsArchivedTitle,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
       body: const _GroupsListView(isClosed: true),
@@ -120,6 +125,7 @@ class _GroupsListViewState extends State<_GroupsListView> {
     String groupId,
     String currentName,
   ) async {
+    final l10n = AppLocalizations.of(context)!;
     final String? newName = await showDialog<String>(
       context: context,
       builder: (dialogContext) => _RenameGroupDialog(
@@ -136,30 +142,30 @@ class _GroupsListViewState extends State<_GroupsListView> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Group renamed to "$newName".')),
+          SnackBar(content: Text(l10n.myGroupsRenamedSuccess(newName))),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error renaming group: $e')),
+          SnackBar(content: Text(l10n.myGroupsErrorRenaming(e.toString()))),
         );
       }
     }
   }
 
   void _showDeleteGroupConfirmation(String groupId, String groupName) {
+    final l10n = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Delete "$groupName"?'),
-        content: const Text(
-          'This will permanently delete this closed trip and all its expenses from the archive. This action cannot be undone.',
-        ),
+        title: Text(l10n.historyDeleteTitle(groupName)),
+        content: Text(l10n.myGroupsDeleteConfirmContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -169,18 +175,23 @@ class _GroupsListViewState extends State<_GroupsListView> {
                 await _firestore.collection('groups').doc(groupId).delete();
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Trip deleted from archive.')),
+                    SnackBar(content: Text(l10n.myGroupsDeletedSuccess)),
                   );
                 }
               } catch (e) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error deleting trip: $e')),
+                    SnackBar(
+                      content: Text(l10n.myGroupsErrorDeleting(e.toString())),
+                    ),
                   );
                 }
               }
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+            child: Text(
+              l10n.commonDelete,
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -189,6 +200,7 @@ class _GroupsListViewState extends State<_GroupsListView> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final bool isClosed = widget.isClosed;
 
     return StreamBuilder<QuerySnapshot>(
@@ -199,7 +211,7 @@ class _GroupsListViewState extends State<_GroupsListView> {
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return const Center(child: Text('Error loading groups'));
+          return Center(child: Text(l10n.myGroupsErrorLoading));
         }
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Center(child: CircularProgressIndicator(color: _primaryColor));
@@ -227,7 +239,7 @@ class _GroupsListViewState extends State<_GroupsListView> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  isClosed ? 'Archive is empty.' : 'No active trips.',
+                  isClosed ? l10n.myGroupsArchiveEmpty : l10n.myGroupsNoActiveTrips,
                   style: TextStyle(color: Colors.grey.shade500, fontSize: 16),
                 ),
               ],
@@ -246,8 +258,8 @@ class _GroupsListViewState extends State<_GroupsListView> {
           itemBuilder: (context, index) {
             final group = groups[index];
             final data = group.data() as Map<String, dynamic>;
-            final groupName = data['name'] ?? 'Unknown Trip';
-            final pin = data['pin'] ?? '---';
+            final groupName = data['name'] ?? l10n.myGroupsUnknownTrip;
+            final pin = (data['pin'] ?? '---').toString();
 
             return Card(
               margin: const EdgeInsets.only(bottom: 12),
@@ -277,7 +289,7 @@ class _GroupsListViewState extends State<_GroupsListView> {
                   ),
                 ),
                 subtitle: Text(
-                  'PIN: $pin',
+                  l10n.myGroupsPinLabel(pin),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 trailing: Row(
@@ -288,7 +300,7 @@ class _GroupsListViewState extends State<_GroupsListView> {
                         Icons.edit_outlined,
                         color: Colors.grey.shade600,
                       ),
-                      tooltip: 'Rename Group',
+                      tooltip: l10n.myGroupsRenameTitle,
                       onPressed: () {
                         _showRenameGroupDialog(group.id, groupName);
                       },
@@ -299,7 +311,7 @@ class _GroupsListViewState extends State<_GroupsListView> {
                           Icons.delete_outline,
                           color: Colors.redAccent,
                         ),
-                        tooltip: 'Delete Group',
+                        tooltip: l10n.myGroupsDeleteTooltip,
                         onPressed: () {
                           _showDeleteGroupConfirmation(group.id, groupName);
                         },
@@ -358,15 +370,17 @@ class _RenameGroupDialogState extends State<_RenameGroupDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return AlertDialog(
-      title: const Text('Rename Group'),
+      title: Text(l10n.myGroupsRenameTitle),
       content: TextField(
         controller: _controller,
         autofocus: true,
         maxLength: 40,
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(
-          hintText: 'Enter new group name',
+          hintText: l10n.myGroupsRenameHint,
           counterText: '',
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
@@ -380,7 +394,7 @@ class _RenameGroupDialogState extends State<_RenameGroupDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(l10n.commonCancel),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(backgroundColor: widget.primaryColor),
@@ -389,7 +403,10 @@ class _RenameGroupDialogState extends State<_RenameGroupDialog> {
             if (newName.isEmpty) return;
             Navigator.pop(context, newName);
           },
-          child: const Text('Save', style: TextStyle(color: Colors.white)),
+          child: Text(
+            l10n.commonSave,
+            style: const TextStyle(color: Colors.white),
+          ),
         ),
       ],
     );

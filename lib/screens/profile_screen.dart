@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
+import '../services/locale_service.dart';
 import '../services/region_service.dart';
 import '../widgets/support_banner.dart';
 import 'welcome_screen.dart';
@@ -21,17 +23,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final AuthService _authService = AuthService();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  String _displayName = 'Loading...';
-  String _recoveryKey = 'Loading...';
+  bool _initialized = false;
+  String _displayName = '';
+  String _recoveryKey = '';
   bool _isLoading = true;
 
   @override
-  void initState() {
-    super.initState();
-    _loadProfileData();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      _loadProfileData();
+    }
   }
 
   Future<void> _loadProfileData() async {
+    final l10n = AppLocalizations.of(context)!;
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       try {
@@ -39,18 +46,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (doc.exists) {
           final data = doc.data() as Map<String, dynamic>;
           setState(() {
-            _displayName = data['displayName'] ?? 'Unknown User';
-            _recoveryKey = data['recoveryKey'] ?? 'ERROR: Key not found';
+            _displayName = data['displayName'] ?? l10n.profileUnknownUser;
+            _recoveryKey = data['recoveryKey'] ?? l10n.profileKeyNotFound;
           });
         } else {
           setState(() {
-            _displayName = 'Database Reset (Please Log Out)';
+            _displayName = l10n.profileDbReset;
             _recoveryKey = '---';
           });
         }
       } catch (e) {
         setState(() {
-          _displayName = 'Error loading profile';
+          _displayName = l10n.profileErrorLoading;
           _recoveryKey = 'N/A';
         });
       } finally {
@@ -66,13 +73,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _copyToClipboard(String text, String type) {
+    final l10n = AppLocalizations.of(context)!;
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$type copied to clipboard')),
+      SnackBar(content: Text(l10n.profileCopiedToClipboard(type))),
     );
   }
 
   void _showRegionPicker() {
+    final l10n = AppLocalizations.of(context)!;
     final current = RegionService.instance.region;
     showModalBottomSheet(
       context: context,
@@ -86,9 +95,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Select Region & Currency',
-                style: TextStyle(
+              Text(
+                l10n.homeSelectRegionCurrency,
+                style: const TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w900,
                   color: Color(0xFF0F172A),
@@ -136,6 +145,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  void _showLanguagePicker() {
+    final l10n = AppLocalizations.of(context)!;
+    final String activeCode = LocaleService.instance.currentOption.code;
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.profileSelectLanguageTitle,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...LocaleService.supportedLanguages.map((option) {
+                final bool isSelected = option.code == activeCode;
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  leading: Text(
+                    option.flag,
+                    style: const TextStyle(fontSize: 26),
+                  ),
+                  title: Text(
+                    option.nativeName,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: isSelected
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFF0F172A),
+                    ),
+                  ),
+                  trailing: isSelected
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          color: Color(0xFF10B981),
+                        )
+                      : null,
+                  onTap: () async {
+                    await LocaleService.instance.setLanguage(option.code);
+                    if (sheetContext.mounted) {
+                      Navigator.pop(sheetContext);
+                    }
+                  },
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _handleLogout() async {
     await _authService.signOut();
     if (mounted) {
@@ -147,17 +222,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showDeleteAccountConfirmation() {
+    final l10n = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete Account?'),
-        content: const Text(
-          'This will permanently delete your user profile and remove you from all active trips. This action cannot be undone.',
-        ),
+        title: Text(l10n.profileDeleteAccountTitle),
+        content: Text(l10n.profileDeleteAccountContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -174,12 +249,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
               } catch (e) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error: $e')),
+                    SnackBar(content: Text(l10n.commonError(e.toString()))),
                   );
                 }
               }
             },
-            child: const Text('Delete Permanently', style: TextStyle(color: Colors.white)),
+            child: Text(
+              l10n.profileDeletePermanently,
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -206,6 +284,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     const Color blueAccent = Color(0xFF3B82F6);
     const Color amberAccent = Color(0xFFF59E0B);
     const Color emeraldAccent = Color(0xFF10B981);
@@ -215,9 +294,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text(
-          'Profile & Settings',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        title: Text(
+          l10n.profileTitle,
+          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
         backgroundColor: const Color(0xFF0F172A),
         iconTheme: const IconThemeData(color: Colors.white),
@@ -231,9 +310,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Display Name',
-                      style: TextStyle(fontSize: 14, color: Colors.grey, fontWeight: FontWeight.w600),
+                    Text(
+                      l10n.profileDisplayName,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Container(
@@ -241,7 +324,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       decoration: _glowCardDecoration(blueAccent),
                       child: Row(
                         children: [
-                          const Icon(Icons.person_outline_rounded, color: blueAccent, size: 24),
+                          const Icon(
+                            Icons.person_outline_rounded,
+                            color: blueAccent,
+                            size: 24,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
@@ -257,17 +344,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    const Text(
-                      'Recovery Key',
-                      style: TextStyle(fontSize: 14, color: Colors.grey, fontWeight: FontWeight.w600),
+                    Text(
+                      l10n.profileRecoveryKey,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                       decoration: _glowCardDecoration(amberAccent),
                       child: Row(
                         children: [
-                          const Icon(Icons.vpn_key_outlined, color: amberAccent, size: 22),
+                          const Icon(
+                            Icons.vpn_key_outlined,
+                            color: amberAccent,
+                            size: 22,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
@@ -282,16 +380,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           IconButton(
                             icon: const Icon(Icons.copy, color: amberAccent),
-                            onPressed: () => _copyToClipboard(_recoveryKey, 'Recovery Key'),
+                            onPressed: () => _copyToClipboard(
+                              _recoveryKey,
+                              l10n.profileRecoveryKey,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8.0),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8.0),
                       child: Text(
-                        'Keep this key safe. You will need it to restore your account if you change your phone.',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                        l10n.profileRecoveryKeyHint,
+                        style: const TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -316,9 +417,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
-                                        'Region & Currency',
-                                        style: TextStyle(
+                                      Text(
+                                        l10n.profileRegionCurrency,
+                                        style: const TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.bold,
                                           color: Color(0xFF0F172A),
@@ -334,7 +435,60 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     ],
                                   ),
                                 ),
-                                const Icon(Icons.chevron_right, color: Colors.grey),
+                                const Icon(
+                                  Icons.chevron_right,
+                                  color: Colors.grey,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    ListenableBuilder(
+                      listenable: LocaleService.instance,
+                      builder: (context, _) {
+                        final lang = LocaleService.instance.currentOption;
+                        return InkWell(
+                          onTap: _showLanguagePicker,
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: _glowCardDecoration(studioBlueAccent),
+                            child: Row(
+                              children: [
+                                Text(
+                                  lang.flag,
+                                  style: const TextStyle(fontSize: 28),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        l10n.profileLanguageTitle,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                      Text(
+                                        lang.nativeName,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.chevron_right,
+                                  color: Colors.grey,
+                                ),
                               ],
                             ),
                           ),
@@ -346,37 +500,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       onTap: () {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (context) => const BankDetailsScreen()),
+                          MaterialPageRoute(
+                            builder: (context) => const BankDetailsScreen(),
+                          ),
                         );
                       },
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
                         padding: const EdgeInsets.all(20),
                         decoration: _glowCardDecoration(emeraldAccent),
-                        child: const Row(
+                        child: Row(
                           children: [
-                            Icon(Icons.account_balance, color: emeraldAccent, size: 28),
-                            SizedBox(width: 16),
+                            const Icon(
+                              Icons.account_balance,
+                              color: emeraldAccent,
+                              size: 28,
+                            ),
+                            const SizedBox(width: 16),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Bank Details',
-                                    style: TextStyle(
+                                    l10n.profileBankDetails,
+                                    style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                       color: Color(0xFF0F172A),
                                     ),
                                   ),
                                   Text(
-                                    'Manage account for receiving money',
-                                    style: TextStyle(fontSize: 13, color: Colors.grey),
+                                    l10n.profileBankDetailsSubtitle,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.grey,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                            Icon(Icons.chevron_right, color: Colors.grey),
+                            const Icon(Icons.chevron_right, color: Colors.grey),
                           ],
                         ),
                       ),
@@ -387,38 +550,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const TermsScreen(isReadOnly: true),
+                            builder: (context) =>
+                                const TermsScreen(isReadOnly: true),
                           ),
                         );
                       },
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
                         padding: const EdgeInsets.all(20),
-                        decoration: _glowCardDecoration(const Color.fromARGB(255, 11, 36, 95)),
-                        child: const Row(
+                        decoration: _glowCardDecoration(
+                          const Color.fromARGB(255, 11, 36, 95),
+                        ),
+                        child: Row(
                           children: [
-                            Icon(Icons.gavel_rounded, color: Color.fromARGB(255, 21, 64, 166), size: 28),
-                            SizedBox(width: 16),
+                            const Icon(
+                              Icons.gavel_rounded,
+                              color: Color.fromARGB(255, 21, 64, 166),
+                              size: 28,
+                            ),
+                            const SizedBox(width: 16),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Terms & Disclaimer',
-                                    style: TextStyle(
+                                    l10n.profileTermsTitle,
+                                    style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                       color: Color.fromARGB(255, 0, 0, 0),
                                     ),
                                   ),
                                   Text(
-                                    'How QuidSplit works & payment rules',
-                                    style: TextStyle(fontSize: 13, color: Colors.grey),
+                                    l10n.profileTermsSubtitle,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.grey,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                            Icon(Icons.chevron_right, color: Color.fromARGB(255, 38, 14, 157)),
+                            const Icon(
+                              Icons.chevron_right,
+                              color: Color.fromARGB(255, 38, 14, 157),
+                            ),
                           ],
                         ),
                       ),
@@ -455,21 +631,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ),
                             const SizedBox(width: 14),
-                            const Expanded(
+                            Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'About PaG studio',
-                                    style: TextStyle(
+                                    l10n.aboutStudioTitle,
+                                    style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                       color: Color(0xFF0F172A),
                                     ),
                                   ),
                                   Text(
-                                    'Our story, website & other apps',
-                                    style: TextStyle(fontSize: 13, color: Colors.grey),
+                                    l10n.profileAboutStudioSubtitle,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.grey,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -486,7 +665,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       onTap: _handleLogout,
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 16,
+                          horizontal: 20,
+                        ),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             begin: Alignment.topLeft,
@@ -509,14 +691,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                           ],
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.logout_rounded, color: Color(0xFF065F46), size: 22),
-                            SizedBox(width: 10),
+                            const Icon(
+                              Icons.logout_rounded,
+                              color: Color(0xFF065F46),
+                              size: 22,
+                            ),
+                            const SizedBox(width: 10),
                             Text(
-                              'Log Out',
-                              style: TextStyle(
+                              l10n.profileLogOut,
+                              style: const TextStyle(
                                 color: Color(0xFF065F46),
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
@@ -529,8 +715,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 16),
                     TextButton.icon(
                       onPressed: _showDeleteAccountConfirmation,
-                      icon: const Icon(Icons.warning_amber_rounded, color: Colors.red),
-                      label: const Text('Delete Account', style: TextStyle(color: Colors.red)),
+                      icon: const Icon(
+                        Icons.warning_amber_rounded,
+                        color: Colors.red,
+                      ),
+                      label: Text(
+                        l10n.profileDeleteAccount,
+                        style: const TextStyle(color: Colors.red),
+                      ),
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),

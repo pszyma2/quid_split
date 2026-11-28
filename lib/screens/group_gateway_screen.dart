@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../l10n/app_localizations.dart';
 import '../services/group_service.dart';
 import 'group_dashboard_screen.dart';
 
@@ -41,10 +42,11 @@ class _GroupGatewayScreenState extends State<GroupGatewayScreen> {
   }
 
   Future<void> _createNewGroup() async {
+    final l10n = AppLocalizations.of(context)!;
     final groupName = _groupNameController.text.trim();
 
     if (groupName.isEmpty) {
-      setState(() => _errorMessage = 'Please enter a name for your group.');
+      setState(() => _errorMessage = l10n.gatewayEnterGroupName);
       return;
     }
 
@@ -59,7 +61,7 @@ class _GroupGatewayScreenState extends State<GroupGatewayScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Group "$groupName" created successfully!')),
+          SnackBar(content: Text(l10n.gatewayGroupCreated(groupName))),
         );
         Navigator.push(
           context,
@@ -79,10 +81,11 @@ class _GroupGatewayScreenState extends State<GroupGatewayScreen> {
   }
 
   Future<void> _joinGroup() async {
+    final l10n = AppLocalizations.of(context)!;
     final pin = _pinController.text.trim().toUpperCase();
 
     if (pin.length != 6) {
-      setState(() => _errorMessage = 'PIN must be exactly 6 characters.');
+      setState(() => _errorMessage = l10n.gatewayPinLengthError);
       return;
     }
 
@@ -97,7 +100,7 @@ class _GroupGatewayScreenState extends State<GroupGatewayScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Joined group successfully!')),
+          SnackBar(content: Text(l10n.gatewayJoinedSuccess)),
         );
         Navigator.push(
           context,
@@ -118,12 +121,14 @@ class _GroupGatewayScreenState extends State<GroupGatewayScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text(
-          'Group Setup',
-          style: TextStyle(
+        title: Text(
+          l10n.gatewayTitle,
+          style: const TextStyle(
             fontWeight: FontWeight.bold,
             color: Colors.white,
           ),
@@ -142,18 +147,18 @@ class _GroupGatewayScreenState extends State<GroupGatewayScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Start a New Group',
-                      style: TextStyle(
+                    Text(
+                      l10n.gatewayStartNewGroup,
+                      style: const TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF0F172A),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Give your trip or night out a name so you can easily find it later.',
-                      style: TextStyle(
+                    Text(
+                      l10n.gatewayStartNewGroupSubtitle,
+                      style: const TextStyle(
                         fontSize: 14,
                         color: Color(0xFF64748B),
                         height: 1.4,
@@ -170,7 +175,7 @@ class _GroupGatewayScreenState extends State<GroupGatewayScreen> {
                         color: Color(0xFF0F172A),
                       ),
                       decoration: InputDecoration(
-                        hintText: 'e.g. Spain 2026, Pub Friday...',
+                        hintText: l10n.gatewayGroupNameHint,
                         hintStyle: const TextStyle(
                           color: Color(0xFF94A3B8),
                           fontWeight: FontWeight.normal,
@@ -201,9 +206,9 @@ class _GroupGatewayScreenState extends State<GroupGatewayScreen> {
                         ),
                         elevation: 0,
                       ),
-                      child: const Text(
-                        'Create New Group',
-                        style: TextStyle(
+                      child: Text(
+                        l10n.gatewayCreateButton,
+                        style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
@@ -214,11 +219,11 @@ class _GroupGatewayScreenState extends State<GroupGatewayScreen> {
                     Row(
                       children: [
                         Expanded(child: Divider(color: Colors.grey.shade300, thickness: 1)),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: Text(
-                            'OR',
-                            style: TextStyle(
+                            l10n.gatewayOrDivider,
+                            style: const TextStyle(
                               color: Color(0xFF94A3B8),
                               fontWeight: FontWeight.bold,
                             ),
@@ -228,18 +233,18 @@ class _GroupGatewayScreenState extends State<GroupGatewayScreen> {
                       ],
                     ),
                     const SizedBox(height: 40),
-                    const Text(
-                      'Join Existing Group',
-                      style: TextStyle(
+                    Text(
+                      l10n.gatewayJoinExistingGroup,
+                      style: const TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF0F172A),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Enter the 6-character PIN provided by the group creator.',
-                      style: TextStyle(
+                    Text(
+                      l10n.gatewayJoinExistingSubtitle,
+                      style: const TextStyle(
                         fontSize: 14,
                         color: Color(0xFF64748B),
                         height: 1.4,
@@ -305,9 +310,9 @@ class _GroupGatewayScreenState extends State<GroupGatewayScreen> {
                         ),
                         elevation: 0,
                       ),
-                      child: const Text(
-                        'Join Group',
-                        style: TextStyle(
+                      child: Text(
+                        l10n.gatewayJoinButton,
+                        style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,

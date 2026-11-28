@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
 import 'app_lock_screen.dart';
 
@@ -18,10 +19,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _isRestoring = false;
 
   Future<void> _createProfile() async {
+    final l10n = AppLocalizations.of(context)!;
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your display name.')),
+        SnackBar(content: Text(l10n.welcomeEnterDisplayName)),
       );
       return;
     }
@@ -38,17 +40,20 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.commonError(e.toString()))),
+        );
         setState(() => _isLoading = false);
       }
     }
   }
 
   Future<void> _restoreProfile() async {
+    final l10n = AppLocalizations.of(context)!;
     final key = _keyController.text.trim();
     if (key.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your Recovery Key.')),
+        SnackBar(content: Text(l10n.welcomeEnterRecoveryKey)),
       );
       return;
     }
@@ -85,6 +90,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Scaffold(
       backgroundColor: const Color(0xFF14142B),
       body: SafeArea(
@@ -101,7 +108,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               ),
               const SizedBox(height: 32),
               Text(
-                _isRestoring ? 'Restore Account' : 'Welcome',
+                _isRestoring ? l10n.welcomeRestoreAccountTitle : l10n.welcomeTitle,
                 style: const TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
@@ -112,8 +119,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               const SizedBox(height: 12),
               Text(
                 _isRestoring
-                    ? 'Paste your 16-character recovery key.'
-                    : 'How should your friends call you?',
+                    ? l10n.welcomeRestoreSubtitle
+                    : l10n.welcomeSubtitle,
                 style: const TextStyle(fontSize: 16, color: Colors.white70),
                 textAlign: TextAlign.center,
               ),
@@ -124,7 +131,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   style: const TextStyle(color: Colors.white),
                   textCapitalization: TextCapitalization.words,
                   decoration: InputDecoration(
-                    hintText: 'Display Name (e.g. Paul)',
+                    hintText: l10n.welcomeDisplayNameHint,
                     hintStyle: const TextStyle(color: Colors.white38),
                     filled: true,
                     fillColor: Colors.white10,
@@ -169,7 +176,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
                       )
                     : Text(
-                        _isRestoring ? 'Restore' : 'Continue',
+                        _isRestoring
+                            ? l10n.welcomeRestoreButton
+                            : l10n.commonContinue,
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                       ),
               ),
@@ -182,8 +191,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 },
                 child: Text(
                   _isRestoring
-                      ? "I don't have a key. Create new account."
-                      : "Already have an account? Restore via Key",
+                      ? l10n.welcomeCreateNewAccount
+                      : l10n.welcomeRestoreViaKey,
                   style: const TextStyle(color: Colors.white54),
                 ),
               ),

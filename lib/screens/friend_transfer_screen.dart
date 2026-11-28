@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../l10n/app_localizations.dart';
 import '../services/region_service.dart';
 
 class FriendTransferScreen extends StatefulWidget {
@@ -23,6 +25,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
 
   final Color _primaryColor = const Color(0xFF8B5CF6);
 
+  bool _initialized = false;
   bool _isInitialLoading = true;
   bool _isLoading = false;
   String? _errorMessage;
@@ -51,7 +54,15 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
   void initState() {
     super.initState();
     RegionService.instance.addListener(_onRegionChanged);
-    _loadUserTransferData();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      _loadUserTransferData();
+    }
   }
 
   void _onRegionChanged() {
@@ -59,11 +70,12 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
   }
 
   Future<void> _loadUserTransferData() async {
+    final l10n = AppLocalizations.of(context)!;
     final uid = _resolvedUserId;
     if (uid == null) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'User session not found. Please restart the app.';
+          _errorMessage = l10n.transferSessionRestart;
           _isInitialLoading = false;
         });
       }
@@ -95,7 +107,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Database connection error: $e';
+          _errorMessage = l10n.transferDbError(e.toString());
         });
       }
     } finally {
@@ -145,6 +157,8 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
   }
 
   Future<void> _validateAndGenerate() async {
+    final l10n = AppLocalizations.of(context)!;
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -157,7 +171,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     final uid = _resolvedUserId;
     if (uid == null) {
       setState(() {
-        _errorMessage = 'User session not found.';
+        _errorMessage = l10n.transferSessionNotFound;
         _isLoading = false;
       });
       return;
@@ -170,8 +184,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
 
     if (_savedPaymentLink.isEmpty && !useEpcForEu && !hasBlikForPl) {
       setState(() {
-        _errorMessage =
-            'No payment details found. Add your payment link, BLIK phone or IBAN in Profile & Settings -> Bank Details.';
+        _errorMessage = l10n.transferNoPaymentDetails;
         _isLoading = false;
       });
       return;
@@ -180,7 +193,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     final amountText = _amountController.text.trim().replaceAll(',', '.');
     if (amountText.isEmpty) {
       setState(() {
-        _errorMessage = 'Please enter an amount.';
+        _errorMessage = l10n.transferEnterAmount;
         _isLoading = false;
       });
       return;
@@ -189,7 +202,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     final amount = double.tryParse(amountText);
     if (amount == null || amount <= 0) {
       setState(() {
-        _errorMessage = 'Please enter a valid amount.';
+        _errorMessage = l10n.transferEnterValidAmount;
         _isLoading = false;
       });
       return;
@@ -238,7 +251,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
       });
     } catch (e) {
       setState(() {
-        _errorMessage = 'Database connection error: $e';
+        _errorMessage = l10n.transferDbError(e.toString());
         _isLoading = false;
       });
     }
@@ -253,26 +266,27 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final region = RegionService.instance.region;
     final symbol = RegionService.instance.currencySymbol;
     final hasBlik = region == AppRegion.pl && _savedBlikPhone.isNotEmpty;
 
-    String activeLabel = 'No payment details set';
+    String activeLabel = l10n.transferNoDetailsSet;
     if (_savedPaymentLink.isNotEmpty) {
       activeLabel = _savedProvider.isNotEmpty
-          ? 'Active link: $_savedProvider'
-          : 'Active payment link';
+          ? l10n.transferActiveLinkProvider(_savedProvider)
+          : l10n.transferActivePaymentLink;
     } else if (region == AppRegion.eu && _savedIban.isNotEmpty) {
-      activeLabel = 'Active SEPA IBAN (EPC QR)';
+      activeLabel = l10n.transferActiveSepaIban;
     } else if (hasBlik) {
-      activeLabel = 'Active BLIK: ${_formatBlikPhone(_savedBlikPhone)}';
+      activeLabel = l10n.transferActiveBlik(_formatBlikPhone(_savedBlikPhone));
     }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: Text(
-          'Friend Transfer (${region.code})',
+          l10n.transferTitle(region.code),
           style: const TextStyle(
             fontWeight: FontWeight.bold,
             color: Colors.white,
@@ -304,9 +318,9 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                 ),
               ),
               icon: const Icon(Icons.history_rounded, size: 18),
-              label: const Text(
-                'History',
-                style: TextStyle(
+              label: Text(
+                l10n.transferHistoryButton,
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
                 ),
@@ -323,18 +337,18 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Free Bank Transfer',
-                      style: TextStyle(
+                    Text(
+                      l10n.transferHeading,
+                      style: const TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF0F172A),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Direct transfer via your saved payment details. No limits, no fees.',
-                      style: TextStyle(
+                    Text(
+                      l10n.transferSubheading,
+                      style: const TextStyle(
                         fontSize: 14,
                         color: Color(0xFF64748B),
                         height: 1.4,
@@ -367,7 +381,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'Unlimited',
+                            l10n.transferUnlimited,
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: _primaryColor,
@@ -384,7 +398,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                           decimal: true,
                         ),
                         decoration: InputDecoration(
-                          labelText: 'Amount ($symbol)',
+                          labelText: l10n.transferAmountLabel(symbol),
                           hintText: '25.00',
                           prefixText: '$symbol ',
                           filled: true,
@@ -451,9 +465,9 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Text(
-                                'Generate Free QR Code',
-                                style: TextStyle(
+                            : Text(
+                                l10n.transferGenerateQrButton,
+                                style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
@@ -478,8 +492,8 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                           children: [
                             Text(
                               _isEpcQr
-                                  ? 'Scan with EU Banking App (SEPA QR)'
-                                  : 'Scan with Phone Camera',
+                                  ? l10n.transferScanSepaQr
+                                  : l10n.transferScanCamera,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 16,
@@ -523,9 +537,9 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                                 ),
                                 child: Column(
                                   children: [
-                                    const Text(
-                                      'BLIK na telefon',
-                                      style: TextStyle(
+                                    Text(
+                                      l10n.transferBlikPhoneTitle,
+                                      style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
                                         color: Color(0xFF64748B),
@@ -553,15 +567,15 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                                             );
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
-                                              const SnackBar(
+                                              SnackBar(
                                                 content: Text(
-                                                  'BLIK phone number copied!',
+                                                  l10n.transferBlikCopied,
                                                 ),
                                               ),
                                             );
                                           },
                                           icon: const Icon(Icons.copy, size: 15),
-                                          label: const Text('Copy Phone'),
+                                          label: Text(l10n.transferCopyPhone),
                                         ),
                                         OutlinedButton.icon(
                                           onPressed: () {
@@ -580,13 +594,15 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                                             );
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
-                                              const SnackBar(
-                                                content: Text('Amount copied!'),
+                                              SnackBar(
+                                                content: Text(
+                                                  l10n.transferAmountCopied,
+                                                ),
                                               ),
                                             );
                                           },
                                           icon: const Icon(Icons.copy, size: 15),
-                                          label: const Text('Copy Amount'),
+                                          label: Text(l10n.transferCopyAmount),
                                         ),
                                       ],
                                     ),
@@ -595,9 +611,9 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                               ),
                             ],
                             const SizedBox(height: 20),
-                            const Text(
-                              '0% Commission. Instant Transfer.',
-                              style: TextStyle(
+                            Text(
+                              l10n.transferZeroCommission,
+                              style: const TextStyle(
                                 fontWeight: FontWeight.w600,
                                 color: Colors.green,
                               ),
@@ -605,7 +621,9 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                             if (_generatedCurrencyCode != null) ...[
                               const SizedBox(height: 4),
                               Text(
-                                'Currency: $_generatedCurrencyCode',
+                                l10n.transferCurrencyLabel(
+                                  _generatedCurrencyCode!,
+                                ),
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: Color(0xFF64748B),
@@ -634,7 +652,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                           ),
                         ),
                         child: Text(
-                          'Done / Reset',
+                          l10n.transferDoneReset,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -662,42 +680,23 @@ class TransferHistoryScreen extends StatelessWidget {
   static const Color _primaryColor = Color(0xFF8B5CF6);
   static const Color _darkColor = Color(0xFF0F172A);
 
-  static const List<String> _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
-  String _formatDate(dynamic raw) {
+  String _formatDate(dynamic raw, String locale) {
     final DateTime dt = raw is Timestamp ? raw.toDate() : DateTime.now();
-    final day = dt.day.toString().padLeft(2, '0');
-    final month = _months[dt.month - 1];
-    final hour = dt.hour.toString().padLeft(2, '0');
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return '$day $month ${dt.year}, $hour:$minute';
+    return DateFormat('dd MMM yyyy, HH:mm', locale).format(dt);
   }
 
   void _confirmDelete(BuildContext context, DocumentReference docRef) {
+    final l10n = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete transfer?'),
-        content: const Text(
-          'Remove this QR transfer entry from your history?',
-        ),
+        title: Text(l10n.transferDeleteDialogTitle),
+        content: Text(l10n.transferDeleteDialogContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -705,7 +704,10 @@ class TransferHistoryScreen extends StatelessWidget {
               Navigator.pop(dialogContext);
               await docRef.delete();
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+            child: Text(
+              l10n.commonDelete,
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -714,19 +716,25 @@ class TransferHistoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final String locale = Localizations.localeOf(context).languageCode;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: _primaryColor,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
-          'Transfer History',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: Text(
+          l10n.transferHistoryTitle,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
       body: userId.isEmpty
-          ? const Center(child: Text('Please log in to view transfer history.'))
+          ? Center(child: Text(l10n.transferHistoryLoginRequired))
           : StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
                   .collection('users')
@@ -736,7 +744,7 @@ class TransferHistoryScreen extends StatelessWidget {
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Center(child: Text('Error loading transfers.'));
+                  return Center(child: Text(l10n.transferHistoryLoadError));
                 }
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
@@ -757,7 +765,7 @@ class TransferHistoryScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'No QR transfers yet.',
+                          l10n.transferHistoryEmpty,
                           style: TextStyle(
                             color: Colors.grey.shade500,
                             fontSize: 16,
@@ -784,8 +792,8 @@ class TransferHistoryScreen extends StatelessWidget {
                     final String provider =
                         (data['provider'] ?? '').toString().trim();
                     final String title = provider.isNotEmpty
-                        ? '$provider QR Transfer'
-                        : 'Direct QR Transfer';
+                        ? l10n.historyProviderQrTransfer(provider)
+                        : l10n.historyDirectQrTransfer;
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 10),
@@ -816,7 +824,7 @@ class TransferHistoryScreen extends StatelessWidget {
                           ),
                         ),
                         subtitle: Text(
-                          _formatDate(data['createdAt']),
+                          _formatDate(data['createdAt'], locale),
                           style: const TextStyle(
                             fontSize: 12.5,
                             color: Color(0xFF64748B),
@@ -841,7 +849,7 @@ class TransferHistoryScreen extends StatelessWidget {
                                 Icons.delete_outline,
                                 color: Colors.redAccent,
                               ),
-                              tooltip: 'Delete Transfer',
+                              tooltip: l10n.transferDeleteTooltip,
                               onPressed: () =>
                                   _confirmDelete(context, doc.reference),
                             ),

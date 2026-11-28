@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import '../l10n/app_localizations.dart';
 import '../models/live_bill_session.dart';
 import '../models/quick_split_bill.dart';
 import '../services/live_bill_service.dart';
@@ -105,10 +106,11 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
   }
 
   void _showCurrencyPicker(LiveBillSession session) {
-    const currencies = [
-      ('GBP', '🇬🇧', 'British Pound (£)'),
-      ('PLN', '🇵🇱', 'Polski Złoty (zł)'),
-      ('EUR', '🇪🇺', 'Euro (€)'),
+    final l10n = AppLocalizations.of(context)!;
+    final currencies = [
+      ('GBP', '🇬🇧', l10n.groupCurrencyGbp),
+      ('PLN', '🇵🇱', l10n.groupCurrencyPln),
+      ('EUR', '🇪🇺', l10n.groupCurrencyEur),
     ];
 
     showModalBottomSheet(
@@ -124,7 +126,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Table Currency',
+                l10n.liveTableCurrency,
                 style: TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w900,
@@ -159,7 +161,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                         currencyCode: code,
                       );
                     } catch (e) {
-                      _showError('Could not update currency: $e');
+                      _showError(l10n.liveErrorUpdatingCurrency(e.toString()));
                     }
                   },
                 );
@@ -210,7 +212,8 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
   }
 
   String _buildFullSettlementShareText(
-    LiveBillSession session, {
+    LiveBillSession session,
+    AppLocalizations l10n, {
     LiveBillTransfer? focusTransfer,
   }) {
     final String cleanSort =
@@ -225,13 +228,17 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
     final bool hasIban = session.hostIban.isNotEmpty;
 
     final StringBuffer sb = StringBuffer();
-    sb.writeln('QuidSplit Live — ${session.title} (Code: ${session.code})');
+    sb.writeln(l10n.liveShareHeader(session.title, session.code));
 
     if (focusTransfer != null) {
       sb.writeln(
-        'Transfer: ${focusTransfer.from} owes ${focusTransfer.to} ${_formatAmount(session, focusTransfer.amount)}',
+        l10n.liveShareTransfer(
+          focusTransfer.from,
+          focusTransfer.to,
+          _formatAmount(session, focusTransfer.amount),
+        ),
       );
-      sb.writeln('\nItems breakdown for ${focusTransfer.from}:');
+      sb.writeln('\n${l10n.liveShareItemsBreakdown(focusTransfer.from)}');
       for (final item in session.items) {
         if (item.assignedTo.contains(focusTransfer.from) &&
             item.assignedTo.isNotEmpty) {
@@ -245,55 +252,61 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
       final double tipShare = _personTipShare(session, focusTransfer.from);
       if (tipShare > 0) {
         sb.writeln(
-          '- Tip / Service charge share: ${_formatAmount(session, tipShare)}',
+          l10n.liveShareTipShare(_formatAmount(session, tipShare)),
         );
       }
       final double paidByPerson =
           _personPaidOutOfPocket(session, focusTransfer.from);
       if (paidByPerson != 0) {
         sb.writeln(
-          '- Paid out of pocket: ${_formatAmount(session, paidByPerson)}',
+          l10n.liveSharePaidOutOfPocket(_formatAmount(session, paidByPerson)),
         );
       }
     } else {
       final transfers = session.calculateSettlements();
       if (transfers.isNotEmpty) {
-        sb.writeln('\nWho owes whom:');
+        sb.writeln('\n${l10n.liveShareWhoOwesWhom}');
         for (final t in transfers) {
           sb.writeln(
             '- ${t.from} → ${t.to}: ${_formatAmount(session, t.amount)}',
           );
         }
       }
-      sb.writeln('\nPaid vs. Share:');
+      sb.writeln('\n${l10n.liveSharePaidVsShare}');
       for (final person in session.people) {
         final double paid = _personPaidOutOfPocket(session, person);
         final double share = _personConsumedTotal(session, person);
         sb.writeln(
-          '- $person: Paid ${_formatAmount(session, paid)} | Share ${_formatAmount(session, share)}',
+          l10n.liveSharePersonPaidVsShare(
+            person,
+            _formatAmount(session, paid),
+            _formatAmount(session, share),
+          ),
         );
       }
     }
 
     if (session.hostPaymentLink.isNotEmpty) {
-      sb.writeln('\nPay ${session.hostName} online: ${session.hostPaymentLink}');
+      sb.writeln(
+        '\n${l10n.liveSharePayHostOnline(session.hostName, session.hostPaymentLink)}',
+      );
     }
     if (hasBlik) {
-      sb.writeln('BLIK na telefon: ${_formatBlikPhone(session.hostBlikPhone)}');
+      sb.writeln(l10n.groupShareBlik(_formatBlikPhone(session.hostBlikPhone)));
     }
     if (hasPlAcc) {
-      sb.writeln('NRB: ${session.hostPlAccountNumber}');
+      sb.writeln(l10n.groupShareNrb(session.hostPlAccountNumber));
     }
     if (hasIban) {
       if (session.hostIbanName.isNotEmpty) {
-        sb.writeln('Recipient: ${session.hostIbanName}');
+        sb.writeln(l10n.groupShareRecipient(session.hostIbanName));
       }
-      sb.writeln('IBAN: ${session.hostIban}');
+      sb.writeln(l10n.groupShareIban(session.hostIban));
     }
     if (hasUkBank) {
-      if (displaySort.isNotEmpty) sb.writeln('Sort Code: $displaySort');
+      if (displaySort.isNotEmpty) sb.writeln(l10n.groupShareSortCode(displaySort));
       if (session.hostAccountNumber.isNotEmpty) {
-        sb.writeln('Account: ${session.hostAccountNumber}');
+        sb.writeln(l10n.groupShareAccount(session.hostAccountNumber));
       }
     }
 
@@ -301,7 +314,8 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
   }
 
   Widget _buildHostBankDetailsBox(
-    LiveBillSession session, {
+    LiveBillSession session,
+    AppLocalizations l10n, {
     double? transferAmount,
   }) {
     final String cleanSort =
@@ -334,7 +348,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
             child: Column(
               children: [
                 Text(
-                  'BLIK na telefon',
+                  l10n.transferBlikPhoneTitle,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -363,13 +377,13 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                           ClipboardData(text: session.hostBlikPhone),
                         );
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('BLIK phone number copied!'),
+                          SnackBar(
+                            content: Text(l10n.transferBlikCopied),
                           ),
                         );
                       },
                       icon: const Icon(Icons.copy, size: 15),
-                      label: const Text('Copy Phone'),
+                      label: Text(l10n.transferCopyPhone),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _darkColor,
                         side: BorderSide(color: _darkColor),
@@ -387,11 +401,11 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                               .replaceAll('.', ',');
                           Clipboard.setData(ClipboardData(text: formatted));
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Amount copied!')),
+                            SnackBar(content: Text(l10n.transferAmountCopied)),
                           );
                         },
                         icon: const Icon(Icons.copy, size: 15),
-                        label: const Text('Copy Amount'),
+                        label: Text(l10n.transferCopyAmount),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: _darkColor,
                           side: BorderSide(color: _darkColor),
@@ -420,7 +434,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
             child: Column(
               children: [
                 Text(
-                  'NRB: ${session.hostPlAccountNumber}',
+                  l10n.groupShareNrb(session.hostPlAccountNumber),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
@@ -445,9 +459,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
             child: Column(
               children: [
                 if (session.hostPaymentLink.isEmpty) ...[
-                  const Text(
-                    'SEPA Bank Transfer QR (EPC)',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  Text(
+                    l10n.liveSepaBankTransferQr,
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                   ),
                   const SizedBox(height: 8),
                   SizedBox(
@@ -487,7 +501,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                     ),
                   ),
                 Text(
-                  'IBAN: ${session.hostIban}',
+                  l10n.groupShareIban(session.hostIban),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
@@ -513,7 +527,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
               children: [
                 if (displaySort.isNotEmpty)
                   Text(
-                    'Sort Code: $displaySort',
+                    l10n.groupShareSortCode(displaySort),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: _darkColor,
@@ -521,7 +535,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   ),
                 if (session.hostAccountNumber.isNotEmpty)
                   Text(
-                    'Account: ${session.hostAccountNumber}',
+                    l10n.groupShareAccount(session.hostAccountNumber),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: _darkColor,
@@ -536,8 +550,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
   }
 
   Future<void> _saveLiveBillToHistory(LiveBillSession session) async {
+    final l10n = AppLocalizations.of(context)!;
     if (session.items.isEmpty) {
-      _showError('Add at least one item before saving the bill.');
+      _showError(l10n.liveAddOneItemBeforeSave);
       return;
     }
 
@@ -588,7 +603,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
           _savedBillTitle = title;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Saved "$title" to Saved Bills!')),
+          SnackBar(content: Text(l10n.liveSavedToSavedBills(title))),
         );
       } else {
         final updatedBill = SavedQuickBill(
@@ -607,36 +622,39 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
         await _quickSplitService.updateBill(updatedBill);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Updated "$title" in Saved Bills!')),
+          SnackBar(content: Text(l10n.liveUpdatedInSavedBills(title))),
         );
       }
     } catch (e) {
-      _showError('Could not save bill: $e');
+      _showError(l10n.liveErrorSavingBill(e.toString()));
     } finally {
       if (mounted) setState(() => _isSavingBill = false);
     }
   }
 
   void _showInviteDialog(LiveBillSession session) {
-    final String shareText =
-        'Join our live bill "${session.title}" on QuidSplit!\nTable Code: ${session.code}';
+    final l10n = AppLocalizations.of(context)!;
+    final String shareText = l10n.liveInviteShareText(
+      session.title,
+      session.code,
+    );
 
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          'Table Code: ${session.code}',
+          l10n.liveTableCodeTitle(session.code),
           textAlign: TextAlign.center,
           style: TextStyle(fontWeight: FontWeight.w900, color: _darkColor),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Friends can enter this code in QuidSplit to tap their own items live.',
+            Text(
+              l10n.liveInviteDescription,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+              style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 16),
             SizedBox(
@@ -674,9 +692,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   ),
                 ),
                 icon: const Icon(Icons.share, color: Colors.white, size: 18),
-                label: const Text(
-                  'Share Table Code',
-                  style: TextStyle(
+                label: Text(
+                  l10n.liveShareTableCode,
+                  style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
                   ),
@@ -699,7 +717,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                 ),
                 icon: Icon(Icons.copy, color: _darkColor, size: 18),
                 label: Text(
-                  'Copy Code',
+                  l10n.liveCopyCode,
                   style: TextStyle(
                     color: _darkColor,
                     fontWeight: FontWeight.bold,
@@ -708,7 +726,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: session.code));
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Table code copied!')),
+                    SnackBar(content: Text(l10n.liveTableCodeCopied)),
                   );
                 },
               ),
@@ -718,7 +736,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
+            child: Text(l10n.commonClose),
           ),
         ],
       ),
@@ -726,14 +744,15 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
   }
 
   void _showHostPaymentQrDialog(LiveBillSession session) {
-    final String shareText = _buildFullSettlementShareText(session);
+    final l10n = AppLocalizations.of(context)!;
+    final String shareText = _buildFullSettlementShareText(session, l10n);
 
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          'Settlement & Pay ${session.hostName}',
+          l10n.liveSettlementAndPay(session.hostName),
           textAlign: TextAlign.center,
           style: TextStyle(fontWeight: FontWeight.w900, color: _darkColor),
         ),
@@ -742,10 +761,10 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (session.hostPaymentLink.isNotEmpty) ...[
-                const Text(
-                  'Scan QR code to open payment link',
+                Text(
+                  l10n.liveScanQrPaymentLink,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                  style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 14),
                 SizedBox(
@@ -782,7 +801,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   ),
                 ),
               ],
-              _buildHostBankDetailsBox(session),
+              _buildHostBankDetailsBox(session, l10n),
               const SizedBox(height: 14),
               Container(
                 width: double.infinity,
@@ -796,7 +815,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Paid vs. Share Summary',
+                      l10n.livePaidVsShareSummary,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
@@ -822,7 +841,10 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                               ),
                             ),
                             Text(
-                              'Paid ${_formatAmount(session, paid)} • Share ${_formatAmount(session, share)}',
+                              l10n.livePaidAndShareRow(
+                                _formatAmount(session, paid),
+                                _formatAmount(session, share),
+                              ),
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: Color(0xFF475569),
@@ -847,9 +869,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                     ),
                   ),
                   icon: const Icon(Icons.share, color: Colors.white, size: 18),
-                  label: const Text(
-                    'Share Settlement & Details',
-                    style: TextStyle(
+                  label: Text(
+                    l10n.liveShareSettlementDetails,
+                    style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
                     ),
@@ -872,7 +894,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   ),
                   icon: Icon(Icons.copy, color: _darkColor, size: 18),
                   label: Text(
-                    'Copy Settlement Text',
+                    l10n.liveCopySettlementText,
                     style: TextStyle(
                       color: _darkColor,
                       fontWeight: FontWeight.bold,
@@ -881,7 +903,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: shareText));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Settlement copied!')),
+                      SnackBar(content: Text(l10n.liveSettlementCopied)),
                     );
                   },
                 ),
@@ -892,7 +914,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
+            child: Text(l10n.commonClose),
           ),
         ],
       ),
@@ -900,6 +922,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
   }
 
   Future<String?> _pickPayerDialog(LiveBillSession session) async {
+    final l10n = AppLocalizations.of(context)!;
     String selectedPayer = session.people.contains(widget.myName)
         ? widget.myName
         : session.hostName;
@@ -910,14 +933,14 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text('Who Paid This Receipt?'),
+          title: Text(l10n.liveWhoPaidReceiptTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Select who paid for this round / receipt so settlements calculate automatically:',
-                style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+              Text(
+                l10n.liveWhoPaidReceiptSubtitle,
+                style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -950,9 +973,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
               TextField(
                 controller: customController,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Or type another name',
-                  prefixIcon: Icon(Icons.person_outline),
+                decoration: InputDecoration(
+                  labelText: l10n.liveOrTypeAnotherName,
+                  prefixIcon: const Icon(Icons.person_outline),
                 ),
                 onChanged: (_) => setDialogState(() {}),
               ),
@@ -961,7 +984,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
+              child: Text(l10n.commonCancel),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
@@ -972,9 +995,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   custom.isNotEmpty ? custom : selectedPayer,
                 );
               },
-              child: const Text(
-                'Continue',
-                style: TextStyle(color: Colors.white),
+              child: Text(
+                l10n.commonContinue,
+                style: const TextStyle(color: Colors.white),
               ),
             ),
           ],
@@ -987,6 +1010,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
     LiveBillSession session,
     ImageSource source,
   ) async {
+    final l10n = AppLocalizations.of(context)!;
     final String? payer = await _pickPayerDialog(session);
     if (payer == null || payer.isEmpty || !mounted) return;
 
@@ -1005,9 +1029,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
       if (!mounted) return;
 
       if (result.items.isEmpty) {
-        _showError(
-          'Could not read items clearly. Try better lighting or add items manually.',
-        );
+        _showError(l10n.liveScanNoItemsError);
         return;
       }
 
@@ -1036,20 +1058,20 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Added ${newItems.length} item(s) paid by $payer!',
-            ),
+            content: Text(l10n.liveScanAddedItems(newItems.length, payer)),
           ),
         );
       }
     } catch (e) {
-      _showError('Error scanning receipt: $e');
+      _showError(l10n.liveErrorScanningReceipt(e.toString()));
     } finally {
       if (mounted) setState(() => _isScanning = false);
     }
   }
 
   void _showAddReceiptSheet(LiveBillSession session) {
+    final l10n = AppLocalizations.of(context)!;
+
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -1061,9 +1083,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Add Receipt',
-                style: TextStyle(
+              Text(
+                l10n.liveAddReceipt,
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF0F172A),
@@ -1075,11 +1097,11 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   backgroundColor: _primaryColor.withValues(alpha: 0.12),
                   child: Icon(Icons.camera_alt, color: _primaryColor),
                 ),
-                title: const Text(
-                  'Take a Photo',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                title: Text(
+                  l10n.liveTakePhoto,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                subtitle: const Text('Scan a pub round or restaurant bill'),
+                subtitle: Text(l10n.liveTakePhotoSubtitle),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _scanAnotherReceipt(session, ImageSource.camera);
@@ -1090,11 +1112,11 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   backgroundColor: _darkColor.withValues(alpha: 0.1),
                   child: Icon(Icons.photo_library, color: _darkColor),
                 ),
-                title: const Text(
-                  'Choose from Gallery',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                title: Text(
+                  l10n.liveChooseGallery,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                subtitle: const Text('Pick an existing receipt photo'),
+                subtitle: Text(l10n.liveChooseGallerySubtitle),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _scanAnotherReceipt(session, ImageSource.gallery);
@@ -1108,19 +1130,19 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.grey.shade200),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.info_outline,
                       size: 18,
                       color: Color(0xFF64748B),
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Tip: Always double-check scanned items against the receipt total — folds, glare, or faint print can occasionally misread a digit. Tap any item to edit.',
-                        style: TextStyle(
+                        l10n.liveScanTip,
+                        style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFF64748B),
                           height: 1.35,
@@ -1141,6 +1163,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
     LiveBillSession session, {
     LiveBillItem? existingItem,
   }) {
+    final l10n = AppLocalizations.of(context)!;
     final TextEditingController nameController =
         TextEditingController(text: existingItem?.name ?? '');
     final TextEditingController priceController = TextEditingController(
@@ -1158,7 +1181,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text(existingItem == null ? 'Add Round / Item' : 'Edit Item'),
+          title: Text(
+            existingItem == null ? l10n.liveAddRoundItem : l10n.liveEditItem,
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1168,8 +1193,8 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   controller: nameController,
                   autofocus: true,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Item / Round (e.g., 3 Pints, Duck)',
+                  decoration: InputDecoration(
+                    labelText: l10n.liveItemRoundHint,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -1180,14 +1205,14 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                     signed: true,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Price ($symbol) — use minus for discount',
+                    labelText: l10n.livePriceDiscountHint(symbol),
                     prefixText: '$symbol ',
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Paid by:',
-                  style: TextStyle(
+                Text(
+                  l10n.livePaidByLabel,
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF475569),
@@ -1232,15 +1257,15 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                       itemId: existingItem.id,
                     );
                   } catch (e) {
-                    _showError('Error deleting item: $e');
+                    _showError(l10n.liveErrorDeletingItem(e.toString()));
                   }
                 },
                 icon: const Icon(Icons.delete, size: 18),
-                label: const Text('Delete'),
+                label: Text(l10n.commonDelete),
               ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
+              child: Text(l10n.commonCancel),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
@@ -1264,7 +1289,8 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                           name: name,
                           price: price,
                           assignedTo: const [],
-                          receiptLabel: 'Round / Receipt ${session.receiptCount}',
+                          receiptLabel:
+                              l10n.liveRoundReceiptLabel(session.receiptCount),
                           paidBy: selectedPayer,
                         );
                   await _liveBillService.addOrUpdateItem(
@@ -1272,11 +1298,11 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                     item: item,
                   );
                 } catch (e) {
-                  _showError('Error saving item: $e');
+                  _showError(l10n.liveErrorSavingItem(e.toString()));
                 }
               },
               child: Text(
-                existingItem == null ? 'Add' : 'Save',
+                existingItem == null ? l10n.commonAdd : l10n.commonSave,
                 style: const TextStyle(color: Colors.white),
               ),
             ),
@@ -1287,6 +1313,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
   }
 
   void _showCustomTipDialog(LiveBillSession session) {
+    final l10n = AppLocalizations.of(context)!;
     final TextEditingController controller = TextEditingController(
       text: session.customTipAmount > 0
           ? session.customTipAmount.toStringAsFixed(2)
@@ -1298,20 +1325,20 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Custom Service Charge / Tip'),
+        title: Text(l10n.liveCustomTipTitle),
         content: TextField(
           controller: controller,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            labelText: 'Amount ($symbol)',
+            labelText: l10n.transferAmountLabel(symbol),
             prefixText: '$symbol ',
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
@@ -1337,10 +1364,13 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   );
                 }
               } catch (e) {
-                _showError('Error updating tip: $e');
+                _showError(l10n.liveErrorUpdatingTip(e.toString()));
               }
             },
-            child: const Text('Apply', style: TextStyle(color: Colors.white)),
+            child: Text(
+              l10n.commonApply,
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -1351,8 +1381,10 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
     LiveBillSession session,
     LiveBillTransfer transfer,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     final String shareText = _buildFullSettlementShareText(
       session,
+      l10n,
       focusTransfer: transfer,
     );
 
@@ -1399,7 +1431,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Breakdown for ${transfer.from}',
+                      l10n.liveBreakdownFor(transfer.from),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
@@ -1439,9 +1471,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Tip / Service Charge',
-                            style: TextStyle(
+                          Text(
+                            l10n.liveTipServiceCharge,
+                            style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF64748B),
                             ),
@@ -1461,9 +1493,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Already paid out of pocket',
-                            style: TextStyle(
+                          Text(
+                            l10n.liveAlreadyPaidOutOfPocket,
+                            style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF64748B),
                             ),
@@ -1484,9 +1516,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
               ),
               if (session.hostPaymentLink.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                const Text(
-                  'Scan QR to pay online',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                Text(
+                  l10n.liveScanQrPayOnline,
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 8),
                 SizedBox(
@@ -1515,6 +1547,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
               ],
               _buildHostBankDetailsBox(
                 session,
+                l10n,
                 transferAmount: transfer.amount,
               ),
               const SizedBox(height: 16),
@@ -1529,9 +1562,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                     ),
                   ),
                   icon: const Icon(Icons.share, color: Colors.white, size: 18),
-                  label: const Text(
-                    'Share Settlement & Breakdown',
-                    style: TextStyle(
+                  label: Text(
+                    l10n.liveShareSettlementBreakdown,
+                    style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
                     ),
@@ -1554,7 +1587,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   ),
                   icon: Icon(Icons.copy, color: _darkColor, size: 18),
                   label: Text(
-                    'Copy Text',
+                    l10n.liveCopyText,
                     style: TextStyle(
                       color: _darkColor,
                       fontWeight: FontWeight.bold,
@@ -1563,7 +1596,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: shareText));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Settlement copied!')),
+                      SnackBar(content: Text(l10n.liveSettlementCopied)),
                     );
                   },
                 ),
@@ -1574,7 +1607,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
+            child: Text(l10n.commonClose),
           ),
         ],
       ),
@@ -1582,18 +1615,18 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
   }
 
   void _confirmCloseSession(LiveBillSession session) {
+    final l10n = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Close Live Table?'),
-        content: const Text(
-          'Closing locks the bill so no one can change items anymore. Everyone can still view final settlements.',
-        ),
+        title: Text(l10n.liveCloseTableTitle),
+        content: Text(l10n.liveCloseTableContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -1602,12 +1635,12 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
               try {
                 await _liveBillService.closeSession(session.code);
               } catch (e) {
-                _showError('Error closing session: $e');
+                _showError(l10n.liveErrorClosingSession(e.toString()));
               }
             },
-            child: const Text(
-              'Close Session',
-              style: TextStyle(color: Colors.white),
+            child: Text(
+              l10n.liveCloseSessionButton,
+              style: const TextStyle(color: Colors.white),
             ),
           ),
         ],
@@ -1615,7 +1648,12 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
     );
   }
 
-  Widget _buildTipChip(LiveBillSession session, String label, double percent) {
+  Widget _buildTipChip(
+    LiveBillSession session,
+    AppLocalizations l10n,
+    String label,
+    double percent,
+  ) {
     final bool isSelected =
         !session.useCustomTipAmount && session.tipPercent == percent;
     return ChoiceChip(
@@ -1638,7 +1676,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
             customTipAmount: 0.0,
           );
         } catch (e) {
-          _showError('Error updating tip: $e');
+          _showError(l10n.liveErrorUpdatingTip(e.toString()));
         }
       },
     );
@@ -1646,6 +1684,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final String? currentUid = FirebaseAuth.instance.currentUser?.uid;
 
     return StreamBuilder<LiveBillSession?>(
@@ -1655,9 +1694,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
           return Scaffold(
             backgroundColor: _bgColor,
             appBar: AppBar(
-              title: const Text(
-                'Live Table Split',
-                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+              title: Text(
+                l10n.liveTableSplitTitle,
+                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
               ),
               backgroundColor: const Color(0xFFF59E0B),
               iconTheme: const IconThemeData(color: Colors.white),
@@ -1671,20 +1710,20 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
           return Scaffold(
             backgroundColor: _bgColor,
             appBar: AppBar(
-              title: const Text(
-                'Live Table Split',
-                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+              title: Text(
+                l10n.liveTableSplitTitle,
+                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
               ),
               backgroundColor: const Color(0xFFF59E0B),
               iconTheme: const IconThemeData(color: Colors.white),
             ),
-            body: const Center(
+            body: Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Text(
-                  'This live table session could not be found or has expired.',
+                  l10n.liveSessionNotFound,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, color: Color(0xFF64748B)),
+                  style: const TextStyle(fontSize: 16, color: Color(0xFF64748B)),
                 ),
               ),
             ),
@@ -1756,7 +1795,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
               if (isHost && !session.isClosed)
                 IconButton(
                   icon: const Icon(Icons.lock_outline),
-                  tooltip: 'Close Live Session',
+                  tooltip: l10n.liveCloseSessionTooltip,
                   onPressed: () => _confirmCloseSession(session),
                 ),
             ],
@@ -1802,8 +1841,8 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                     children: [
                                       Text(
                                         session.isClosed
-                                            ? 'Session Closed'
-                                            : 'Live Sync Active • You are ${widget.myName}',
+                                            ? l10n.liveSessionClosed
+                                            : l10n.liveSyncActive(widget.myName),
                                         style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w800,
@@ -1812,8 +1851,8 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                       ),
                                       Text(
                                         isHost
-                                            ? 'Host mode • Scan receipts, add rounds, edit items & tick settlements'
-                                            : 'Guest mode • Tap your items or add a round you paid for',
+                                            ? l10n.liveHostModeSubtitle
+                                            : l10n.liveGuestModeSubtitle,
                                         style: const TextStyle(
                                           fontSize: 12,
                                           color: Color(0xFF475569),
@@ -1851,9 +1890,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            const Text(
-                                              'Share this code with others to join:',
-                                              style: TextStyle(
+                                            Text(
+                                              l10n.liveShareCodePrompt,
+                                              style: const TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w600,
                                                 color: Color(0xFF475569),
@@ -1882,18 +1921,18 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                           borderRadius:
                                               BorderRadius.circular(10),
                                         ),
-                                        child: const Row(
+                                        child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Icon(
+                                            const Icon(
                                               Icons.qr_code_2,
                                               color: Colors.white,
                                               size: 18,
                                             ),
-                                            SizedBox(width: 6),
+                                            const SizedBox(width: 6),
                                             Text(
-                                              'Share',
-                                              style: TextStyle(
+                                              l10n.commonShare,
+                                              style: const TextStyle(
                                                 color: Colors.white,
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 13,
@@ -1925,9 +1964,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                   Icons.document_scanner_outlined,
                                   color: Colors.white,
                                 ),
-                                label: const Text(
-                                  'Add Receipt',
-                                  style: TextStyle(
+                                label: Text(
+                                  l10n.liveAddReceipt,
+                                  style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -1948,9 +1987,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                 onPressed: () =>
                                     _showAddOrEditItemDialog(session),
                                 icon: const Icon(Icons.add, color: Colors.white),
-                                label: const Text(
-                                  'Add Item',
-                                  style: TextStyle(
+                                label: Text(
+                                  l10n.liveAddItem,
+                                  style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -1996,7 +2035,12 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'Unassigned items: ${_formatAmount(session, session.unassignedTotal)} — tap names below each item.',
+                                  l10n.liveUnassignedWarning(
+                                    _formatAmount(
+                                      session,
+                                      session.unassignedTotal,
+                                    ),
+                                  ),
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -2024,10 +2068,10 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                               color: Colors.grey.shade300,
                             ),
                             const SizedBox(height: 12),
-                            const Text(
-                              'Table is open! Add a pub round or scan a receipt whenever you are ready.',
+                            Text(
+                              l10n.liveEmptyTableHint,
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: Color(0xFF64748B),
                                 fontSize: 15,
                               ),
@@ -2094,7 +2138,12 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                                 ),
                                                 const SizedBox(height: 2),
                                                 Text(
-                                                  '${item.receiptLabel} • Paid by ${item.paidBy.isNotEmpty ? item.paidBy : session.hostName}',
+                                                  l10n.liveItemReceiptPaidBy(
+                                                    item.receiptLabel,
+                                                    item.paidBy.isNotEmpty
+                                                        ? item.paidBy
+                                                        : session.hostName,
+                                                  ),
                                                   style: const TextStyle(
                                                     fontSize: 11,
                                                     color: Color(0xFF64748B),
@@ -2133,7 +2182,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                         if (!session.isClosed)
                                           FilterChip(
                                             label: Text(
-                                              'All',
+                                              l10n.historyFilterAll,
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.bold,
@@ -2156,7 +2205,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                                 );
                                               } catch (e) {
                                                 _showError(
-                                                  'Error updating item: $e',
+                                                  l10n.liveErrorUpdatingItem(
+                                                    e.toString(),
+                                                  ),
                                                 );
                                               }
                                             },
@@ -2193,7 +2244,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                                       );
                                                     } catch (e) {
                                                       _showError(
-                                                        'Error updating item: $e',
+                                                        l10n.liveErrorUpdatingItem(
+                                                          e.toString(),
+                                                        ),
                                                       );
                                                     }
                                                   }
@@ -2235,7 +2288,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                           MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
-                                          'Service Charge / Tip',
+                                          l10n.liveServiceChargeTip,
                                           style: TextStyle(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w800,
@@ -2260,9 +2313,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                       spacing: 8,
                                       runSpacing: 6,
                                       children: [
-                                        _buildTipChip(session, '0%', 0.0),
-                                        _buildTipChip(session, '10%', 10.0),
-                                        _buildTipChip(session, '12.5%', 12.5),
+                                        _buildTipChip(session, l10n, '0%', 0.0),
+                                        _buildTipChip(session, l10n, '10%', 10.0),
+                                        _buildTipChip(session, l10n, '12.5%', 12.5),
                                         ChoiceChip(
                                           label: Text(
                                             session.useCustomTipAmount
@@ -2270,7 +2323,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                                     session,
                                                     session.customTipAmount,
                                                   )
-                                                : 'Custom ${_currencySymbol(session)}',
+                                                : l10n.liveCustomCurrency(
+                                                    _currencySymbol(session),
+                                                  ),
                                             style: TextStyle(
                                               fontWeight: FontWeight.bold,
                                               color: session.useCustomTipAmount
@@ -2295,7 +2350,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'Live Settlements',
+                                l10n.liveSettlementsTitle,
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w900,
@@ -2303,7 +2358,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                 ),
                               ),
                               Text(
-                                'Total: ${_formatAmount(session, session.grandTotal)}',
+                                l10n.liveTotalLabel(
+                                  _formatAmount(session, session.grandTotal),
+                                ),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
@@ -2321,11 +2378,11 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                 borderRadius: BorderRadius.circular(14),
                                 side: BorderSide(color: Colors.grey.shade200),
                               ),
-                              child: const Padding(
-                                padding: EdgeInsets.all(16),
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
                                 child: Text(
-                                  'All square! Assign items above to see who owes whom.',
-                                  style: TextStyle(
+                                  l10n.liveAllSquare,
+                                  style: const TextStyle(
                                     color: Color(0xFF64748B),
                                     fontSize: 14,
                                   ),
@@ -2370,7 +2427,10 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                     ),
                                   ),
                                   title: Text(
-                                    '${transfer.from} owes ${transfer.to}',
+                                    l10n.liveTransferOwes(
+                                      transfer.from,
+                                      transfer.to,
+                                    ),
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       decoration: isSettled
@@ -2383,8 +2443,8 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                   ),
                                   subtitle: Text(
                                     isSettled
-                                        ? 'Settled • Tap for details'
-                                        : 'Tap for breakdown, QR & share',
+                                        ? l10n.liveSettledTapDetails
+                                        : l10n.liveTapForBreakdown,
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: isSettled
@@ -2429,7 +2489,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                               );
                                             } catch (e) {
                                               _showError(
-                                                'Error updating settlement: $e',
+                                                l10n.liveErrorUpdatingSettlement(
+                                                  e.toString(),
+                                                ),
                                               );
                                             }
                                           },
@@ -2455,7 +2517,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Paid vs. Share Breakdown',
+                                      l10n.livePaidVsShareBreakdown,
                                       style: TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w800,
@@ -2487,7 +2549,10 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                               ),
                                             ),
                                             Text(
-                                              'Paid ${_formatAmount(session, paid)} • Share ${_formatAmount(session, share)}',
+                                              l10n.livePaidAndShareRow(
+                                                _formatAmount(session, paid),
+                                                _formatAmount(session, share),
+                                              ),
                                               style: const TextStyle(
                                                 fontSize: 12,
                                                 color: Color(0xFF475569),
@@ -2509,7 +2574,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                           size: 18,
                                         ),
                                         label: Text(
-                                          'Show Payment QR, Summary & Share',
+                                          l10n.liveShowPaymentQrButton,
                                           style: TextStyle(
                                             color: _darkColor,
                                             fontWeight: FontWeight.bold,
@@ -2568,8 +2633,8 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                       ),
                                 label: Text(
                                   _savedBillId == null
-                                      ? 'Save to Saved Bills'
-                                      : 'Update Saved Bill',
+                                      ? l10n.liveSaveToSavedBills
+                                      : l10n.liveUpdateSavedBill,
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 15,
@@ -2588,15 +2653,15 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
               if (_isScanning)
                 Container(
                   color: Colors.black.withValues(alpha: 0.45),
-                  child: const Center(
+                  child: Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircularProgressIndicator(color: Colors.white),
-                        SizedBox(height: 16),
+                        const CircularProgressIndicator(color: Colors.white),
+                        const SizedBox(height: 16),
                         Text(
-                          'Scanning receipt...',
-                          style: TextStyle(
+                          l10n.liveScanningReceipt,
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 16,
                             fontWeight: FontWeight.bold,

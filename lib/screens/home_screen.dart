@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../l10n/app_localizations.dart';
 import '../services/region_service.dart';
 import 'quick_split_screen.dart';
 import 'friend_transfer_screen.dart';
@@ -14,6 +15,7 @@ class HomeScreen extends StatelessWidget {
   String get _safeUserId => FirebaseAuth.instance.currentUser?.uid ?? '';
 
   void _showRegionPicker(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final current = RegionService.instance.region;
     showModalBottomSheet(
       context: context,
@@ -27,9 +29,9 @@ class HomeScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Select Region & Currency',
-                style: TextStyle(
+              Text(
+                l10n.homeSelectRegionCurrency,
+                style: const TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w900,
                   color: Color(0xFF0F172A),
@@ -79,6 +81,8 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -91,7 +95,7 @@ class HomeScreen extends StatelessWidget {
           children: [
             ListenableBuilder(
               listenable: RegionService.instance,
-              builder: (context, _) => _buildHeader(context),
+              builder: (context, _) => _buildHeader(context, l10n),
             ),
             Expanded(
               child: SingleChildScrollView(
@@ -100,9 +104,9 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'What do you need to do?',
-                      style: TextStyle(
+                    Text(
+                      l10n.homeHeroTitle,
+                      style: const TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w900,
                         color: Color(0xFF0F172A),
@@ -110,9 +114,9 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Choose how you want to split bills or settle up today.',
-                      style: TextStyle(
+                    Text(
+                      l10n.homeHeroSubtitle,
+                      style: const TextStyle(
                         fontSize: 15,
                         color: Color(0xFF64748B),
                         height: 1.4,
@@ -121,10 +125,9 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 24),
                     _buildFeatureCard(
                       context: context,
-                      badgeText: 'OCR • ITEM BY ITEM',
-                      title: 'Quick Bill Split',
-                      subtitle:
-                          'Scan a receipt, assign dishes & drinks, add tip and share instant QR breakdowns.',
+                      badgeText: l10n.homeQuickSplitBadge,
+                      title: l10n.homeQuickSplitTitle,
+                      subtitle: l10n.homeQuickSplitSubtitle,
                       icon: Icons.receipt_long_rounded,
                       color: const Color(0xFFF59E0B),
                       secondaryColor: const Color(0xFFD97706),
@@ -140,10 +143,9 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 18),
                     _buildFeatureCard(
                       context: context,
-                      badgeText: '0% FEE • UNLIMITED',
-                      title: 'Free Bank Transfer',
-                      subtitle:
-                          'Generate an instant QR code via Revolut, Starling, Monzo or PayPal.',
+                      badgeText: l10n.homeTransferBadge,
+                      title: l10n.homeTransferTitle,
+                      subtitle: l10n.homeTransferSubtitle,
                       icon: Icons.qr_code_2_rounded,
                       color: const Color(0xFF8B5CF6),
                       secondaryColor: const Color(0xFF6D28D9),
@@ -160,10 +162,9 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 18),
                     _buildFeatureCard(
                       context: context,
-                      badgeText: 'SHARED • UNLIMITED',
-                      title: 'Group Trips',
-                      subtitle:
-                          'Create or join a group for pub rounds, holidays and shared expenses.',
+                      badgeText: l10n.homeGroupsBadge,
+                      title: l10n.homeGroupsTitle,
+                      subtitle: l10n.homeGroupsSubtitle,
                       icon: Icons.flight_takeoff_rounded,
                       color: const Color(0xFF10B981),
                       secondaryColor: const Color(0xFF059669),
@@ -179,10 +180,9 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 18),
                     _buildFeatureCard(
                       context: context,
-                      badgeText: 'ALL IN ONE • LEDGER',
-                      title: 'Bill History',
-                      subtitle:
-                          'Check every saved bill, group trip and QR transfer in one place and track who paid.',
+                      badgeText: l10n.homeHistoryBadge,
+                      title: l10n.homeHistoryTitle,
+                      subtitle: l10n.homeHistorySubtitle,
                       icon: Icons.history_rounded,
                       color: const Color(0xFF0284C7),
                       secondaryColor: const Color(0xFF0369A1),
@@ -206,7 +206,7 @@ class HomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'PaG Studio • Made in the UK 🇬🇧',
+                          l10n.homeFooterCredit,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -226,7 +226,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, AppLocalizations l10n) {
     final region = RegionService.instance.region;
     final bool isPln = region == AppRegion.pl;
 
@@ -336,7 +336,7 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'FAST & SIMPLE SETTLEMENTS',
+                          l10n.homeHeaderTagline,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.65),
                             fontSize: 10,

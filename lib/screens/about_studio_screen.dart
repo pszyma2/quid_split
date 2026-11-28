@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../l10n/app_localizations.dart';
 
 class AboutStudioScreen extends StatelessWidget {
   const AboutStudioScreen({super.key});
@@ -21,6 +22,7 @@ class AboutStudioScreen extends StatelessWidget {
   bool get _isApplePlatform => !kIsWeb && Platform.isIOS;
 
   Future<void> _openExternalUrl(BuildContext context, String url) async {
+    final l10n = AppLocalizations.of(context)!;
     final Uri uri = Uri.parse(url);
     try {
       final bool launched = await launchUrl(
@@ -29,13 +31,13 @@ class AboutStudioScreen extends StatelessWidget {
       );
       if (!launched && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open link')),
+          SnackBar(content: Text(l10n.aboutCouldNotOpenLink)),
         );
       }
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open link')),
+          SnackBar(content: Text(l10n.aboutCouldNotOpenLink)),
         );
       }
     }
@@ -64,9 +66,10 @@ class AboutStudioScreen extends StatelessWidget {
     required Color accentColor,
     required String url,
   }) {
+    final l10n = AppLocalizations.of(context)!;
     final bool isApple = _isApplePlatform;
     final String buttonLabel =
-        isApple ? 'View on App Store' : 'Get it on Google Play';
+        isApple ? l10n.aboutViewOnAppStore : l10n.aboutGetItOnGooglePlay;
     final IconData storeIcon =
         isApple ? Icons.apple_rounded : Icons.shop_rounded;
 
@@ -196,6 +199,7 @@ class AboutStudioScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     const Color navyAccent = Color(0xFF0F172A);
     const Color studioBlueAccent = Color(0xFF0284C7);
     const Color amberAccent = Color(0xFFD97706);
@@ -204,9 +208,12 @@ class AboutStudioScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text(
-          'About PaG Studio',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        title: Text(
+          l10n.aboutStudioTitle,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
         ),
         backgroundColor: navyAccent,
         iconTheme: const IconThemeData(color: Colors.white),
@@ -251,11 +258,11 @@ class AboutStudioScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 14),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
+                              const Text(
                                 'PaG Studio',
                                 style: TextStyle(
                                   fontSize: 20,
@@ -263,10 +270,10 @@ class AboutStudioScreen extends StatelessWidget {
                                   color: navyAccent,
                                 ),
                               ),
-                              SizedBox(height: 2),
+                              const SizedBox(height: 2),
                               Text(
-                                'Independent Mobile & Web Studio · UK',
-                                style: TextStyle(
+                                l10n.aboutStudioSubtitle,
+                                style: const TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
                                   color: Colors.grey,
@@ -278,9 +285,9 @@ class AboutStudioScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'PaG Studio builds practical, privacy-first apps designed to simplify everyday life. No clutter, no unnecessary sign-ups — just reliable tools crafted with care.',
-                      style: TextStyle(
+                    Text(
+                      l10n.aboutStudioDescription,
+                      style: const TextStyle(
                         fontSize: 14,
                         height: 1.5,
                         color: Color(0xFF334155),
@@ -297,16 +304,17 @@ class AboutStudioScreen extends StatelessWidget {
                           size: 20,
                           color: Colors.white,
                         ),
-                        label: const Text(
-                          'Visit pagstudio.app',
-                          style: TextStyle(
+                        label: Text(
+                          l10n.aboutVisitWebsite,
+                          style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
                           ),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color.fromARGB(255, 22, 97, 137),
+                          backgroundColor:
+                              const Color.fromARGB(255, 22, 97, 137),
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(
@@ -323,9 +331,9 @@ class AboutStudioScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 32),
-              const Text(
-                'Our Other Apps',
-                style: TextStyle(
+              Text(
+                l10n.aboutOurOtherApps,
+                style: const TextStyle(
                   fontSize: 14,
                   color: Colors.grey,
                   fontWeight: FontWeight.w600,
@@ -335,9 +343,8 @@ class AboutStudioScreen extends StatelessWidget {
               _buildAppCard(
                 context: context,
                 title: 'Vintage Organizer',
-                subtitle: 'Classic Personal Organizer & Notes',
-                description:
-                    'A timeless digital organizer combining an address book, calendar, and a rich notebook with OCR scanning and shopping lists — built with classic craftsmanship.',
+                subtitle: l10n.aboutVintageOrganizerSubtitle,
+                description: l10n.aboutVintageOrganizerDescription,
                 assetPath: 'assets/images/icon_vintage.png',
                 fallbackIcon: Icons.menu_book_rounded,
                 accentColor: amberAccent,
@@ -348,9 +355,8 @@ class AboutStudioScreen extends StatelessWidget {
               _buildAppCard(
                 context: context,
                 title: 'Pantry Master',
-                subtitle: 'Smart Pantry, Shopping & Ingredient Scanner',
-                description:
-                    'Track household groceries, share real-time family shopping lists, and scan product barcodes or ingredient labels for instant health and safety insights.',
+                subtitle: l10n.aboutPantryMasterSubtitle,
+                description: l10n.aboutPantryMasterDescription,
                 assetPath: 'assets/images/icon_pantry.png',
                 fallbackIcon: Icons.kitchen_rounded,
                 accentColor: emeraldAccent,

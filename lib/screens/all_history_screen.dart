@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
+import '../l10n/app_localizations.dart';
 import '../models/quick_split_bill.dart';
 import '../services/quick_split_service.dart';
 import 'quick_split_screen.dart';
@@ -62,21 +64,6 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
 
   _HistoryFilter _selectedFilter = _HistoryFilter.all;
 
-  static const List<String> _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
   String get _currentUid => FirebaseAuth.instance.currentUser?.uid ?? '';
 
   DateTime _parseDate(dynamic raw) {
@@ -85,18 +72,16 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
     return DateTime.now();
   }
 
-  String _formatDate(DateTime dt) {
-    final day = dt.day.toString().padLeft(2, '0');
-    final month = _months[dt.month - 1];
-    final hour = dt.hour.toString().padLeft(2, '0');
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return '$day $month ${dt.year}, $hour:$minute';
+  String _formatDate(DateTime dt, String locale) {
+    return DateFormat('dd MMM yyyy, HH:mm', locale).format(dt);
   }
 
   List<_UnifiedHistoryEntry> _mergeEntries({
     required List<SavedQuickBill> savedBills,
     required List<QueryDocumentSnapshot> groupDocs,
     required List<QueryDocumentSnapshot> transferDocs,
+    required AppLocalizations l10n,
+    required String locale,
   }) {
     final List<_UnifiedHistoryEntry> list = [];
 
@@ -107,14 +92,17 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
       String status;
       bool settled;
       if (totalDebtors == 0) {
-        status = 'Quick Split';
+        status = l10n.historyFilterQuickSplit;
         settled = true;
       } else if (bill.isFullySettled) {
-        status = 'All paid ($paidCount/$totalDebtors)';
+        status = l10n.historyAllPaid(paidCount, totalDebtors);
         settled = true;
       } else {
-        status =
-            '$paidCount/$totalDebtors paid • £${bill.remainingUnpaidAmount.toStringAsFixed(2)} left';
+        status = l10n.historyPartialPaid(
+          paidCount,
+          totalDebtors,
+          '£${bill.remainingUnpaidAmount.toStringAsFixed(2)}',
+        );
         settled = false;
       }
 
@@ -123,7 +111,9 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
           id: 'qs_${bill.id}',
           category: _HistoryFilter.quickSplit,
           title: bill.title,
-          subtitle: 'Quick Bill Split • ${_formatDate(bill.createdAt)}',
+          subtitle: l10n.historyQuickBillSplitSubtitle(
+            _formatDate(bill.createdAt, locale),
+          ),
           amount: bill.grandTotal,
           timestamp: bill.createdAt,
           statusText: status,
@@ -137,7 +127,8 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
     for (final doc in groupDocs) {
       final raw = doc.data();
       final Map data = raw is Map ? raw : {};
-      final String name = (data['name'] ?? 'Group Trip').toString();
+      final String name =
+          (data['name'] ?? l10n.historyDefaultGroupTrip).toString();
       final String statusVal = (data['status'] ?? 'open').toString();
       final bool isClosed = statusVal == 'closed';
       final DateTime created = _parseDate(data['createdAt']);
@@ -159,10 +150,10 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
       }
 
       final String statusLabel = !isClosed
-          ? 'Open trip'
+          ? l10n.historyOpenTrip
           : (rawSettlement.isEmpty || unpaidCount == 0
-              ? 'Settled'
-              : '$unpaidCount pending');
+              ? l10n.historySettled
+              : l10n.historyPendingCount(unpaidCount));
 
       final bool isFullySettledAndClosed = isClosed && unpaidCount == 0;
 
@@ -171,7 +162,9 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
           id: 'grp_${doc.id}',
           category: _HistoryFilter.groupTrips,
           title: name,
-          subtitle: 'Group Trips • ${_formatDate(created)}',
+          subtitle: l10n.historyGroupTripsSubtitle(
+            _formatDate(created, locale),
+          ),
           amount: groupTotal,
           timestamp: created,
           statusText: statusLabel,
@@ -190,18 +183,20 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
       final DateTime created = _parseDate(data['createdAt']);
 
       final String title = provider.isNotEmpty
-          ? '$provider QR Transfer'
-          : 'Direct QR Transfer';
+          ? l10n.historyProviderQrTransfer(provider)
+          : l10n.historyDirectQrTransfer;
 
       list.add(
         _UnifiedHistoryEntry(
           id: 'tr_${doc.id}',
           category: _HistoryFilter.transfers,
           title: title,
-          subtitle: 'Free Bank Transfer • ${_formatDate(created)}',
+          subtitle: l10n.historyFreeBankTransferSubtitle(
+            _formatDate(created, locale),
+          ),
           amount: amount,
           timestamp: created,
-          statusText: 'QR Generated',
+          statusText: l10n.historyQrGenerated,
           isSettled: true,
           canDelete: true,
           transferId: doc.id,
@@ -219,28 +214,26 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
 
   Future<void> _confirmDeleteEntry(_UnifiedHistoryEntry entry) async {
     if (!entry.canDelete) return;
+    final l10n = AppLocalizations.of(context)!;
 
     String dialogMessage;
     if (entry.category == _HistoryFilter.groupTrips) {
-      dialogMessage =
-          'This will permanently delete the settled group "${entry.title}" and its expenses from history and archive. This action cannot be undone.';
+      dialogMessage = l10n.historyDeleteGroupConfirm(entry.title);
     } else if (entry.category == _HistoryFilter.quickSplit) {
-      dialogMessage =
-          'Remove "${entry.title}" from your saved bills and history?';
+      dialogMessage = l10n.historyDeleteQuickSplitConfirm(entry.title);
     } else {
-      dialogMessage =
-          'Remove "${entry.title}" from your transfer history?';
+      dialogMessage = l10n.historyDeleteTransferConfirm(entry.title);
     }
 
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Delete "${entry.title}"?'),
+        title: Text(l10n.historyDeleteTitle(entry.title)),
         content: Text(dialogMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -248,7 +241,10 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
               Navigator.pop(dialogContext);
               await _deleteEntry(entry);
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+            child: Text(
+              l10n.commonDelete,
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -283,14 +279,16 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
       }
 
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Entry deleted from history.')),
+          SnackBar(content: Text(l10n.historyEntryDeleted)),
         );
       }
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error deleting entry: $e')),
+          SnackBar(content: Text(l10n.historyErrorDeleting(e.toString()))),
         );
       }
     }
@@ -375,21 +373,26 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final String locale = Localizations.localeOf(context).languageCode;
     final String uid = _currentUid;
 
     return Scaffold(
       backgroundColor: _bgColor,
       appBar: AppBar(
-        title: const Text(
-          'Bill History',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        title: Text(
+          l10n.historyTitle,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
         ),
         backgroundColor: const Color(0xFF0284C7),
         iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
       ),
       body: uid.isEmpty
-          ? const Center(child: Text('Please log in to view your history.'))
+          ? Center(child: Text(l10n.historyLoginRequired))
           : Column(
               children: [
                 SingleChildScrollView(
@@ -397,13 +400,25 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                   child: Row(
                     children: [
-                      _buildFilterChip(_HistoryFilter.all, 'All'),
+                      _buildFilterChip(
+                        _HistoryFilter.all,
+                        l10n.historyFilterAll,
+                      ),
                       const SizedBox(width: 8),
-                      _buildFilterChip(_HistoryFilter.quickSplit, 'Quick Split'),
+                      _buildFilterChip(
+                        _HistoryFilter.quickSplit,
+                        l10n.historyFilterQuickSplit,
+                      ),
                       const SizedBox(width: 8),
-                      _buildFilterChip(_HistoryFilter.groupTrips, 'Group Trips'),
+                      _buildFilterChip(
+                        _HistoryFilter.groupTrips,
+                        l10n.historyFilterGroupTrips,
+                      ),
                       const SizedBox(width: 8),
-                      _buildFilterChip(_HistoryFilter.transfers, 'Transfers'),
+                      _buildFilterChip(
+                        _HistoryFilter.transfers,
+                        l10n.historyFilterTransfers,
+                      ),
                     ],
                   ),
                 ),
@@ -441,6 +456,8 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
                                 savedBills: quickSnap.data ?? [],
                                 groupDocs: groupSnap.data?.docs ?? [],
                                 transferDocs: transferSnap.data?.docs ?? [],
+                                l10n: l10n,
+                                locale: locale,
                               );
 
                               if (entries.isEmpty) {
@@ -458,7 +475,7 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
                                         ),
                                         const SizedBox(height: 14),
                                         Text(
-                                          'Nothing here yet.',
+                                          l10n.historyEmptyTitle,
                                           style: TextStyle(
                                             fontSize: 17,
                                             fontWeight: FontWeight.bold,
@@ -466,10 +483,10 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
                                           ),
                                         ),
                                         const SizedBox(height: 6),
-                                        const Text(
-                                          'Saved quick bills, group trips, and QR transfers will all show up here.',
+                                        Text(
+                                          l10n.historyEmptySubtitle,
                                           textAlign: TextAlign.center,
-                                          style: TextStyle(
+                                          style: const TextStyle(
                                             fontSize: 13.5,
                                             color: Color(0xFF64748B),
                                           ),
@@ -585,7 +602,7 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
                                               ),
                                               visualDensity:
                                                   VisualDensity.compact,
-                                              tooltip: 'Delete Entry',
+                                              tooltip: l10n.historyDeleteTooltip,
                                               onPressed: () =>
                                                   _confirmDeleteEntry(entry),
                                             ),

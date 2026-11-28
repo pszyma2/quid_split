@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../l10n/app_localizations.dart';
 import 'home_screen.dart';
 import 'terms_screen.dart';
 
@@ -15,31 +16,38 @@ class AppLockScreen extends StatefulWidget {
 class _AppLockScreenState extends State<AppLockScreen> {
   final LocalAuthentication auth = LocalAuthentication();
   bool _isAuthenticating = false;
-  String _authStatus = 'Secured connection';
+  bool _initialized = false;
+  String _authStatus = '';
 
   @override
-  void initState() {
-    super.initState();
-    _authenticate();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      final l10n = AppLocalizations.of(context)!;
+      _authStatus = l10n.lockSecuredConnection;
+      _authenticate();
+    }
   }
 
   Future<void> _authenticate() async {
+    final l10n = AppLocalizations.of(context)!;
     bool authenticated = false;
     try {
       setState(() {
         _isAuthenticating = true;
-        _authStatus = 'Authenticating...';
+        _authStatus = l10n.lockAuthenticating;
       });
 
       authenticated = await auth.authenticate(
-        localizedReason: 'Please authenticate to access QuidSplit',
+        localizedReason: l10n.lockLocalizedReason,
       );
     } catch (e) {
       debugPrint('Error authenticating: $e');
       if (mounted) {
         setState(() {
           _isAuthenticating = false;
-          _authStatus = 'Authentication error. Try again.';
+          _authStatus = l10n.lockAuthError;
         });
       }
       return;
@@ -50,7 +58,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
     } else if (mounted) {
       setState(() {
         _isAuthenticating = false;
-        _authStatus = 'Authentication failed. Try again.';
+        _authStatus = l10n.lockAuthFailed;
       });
     }
   }
@@ -86,6 +94,8 @@ class _AppLockScreenState extends State<AppLockScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
       body: Center(
@@ -94,9 +104,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
           children: [
             const Icon(Icons.lock_outline, size: 80, color: Color(0xFF10B981)),
             const SizedBox(height: 24),
-            const Text(
-              'QuidSplit Locked',
-              style: TextStyle(
+            Text(
+              l10n.lockTitle,
+              style: const TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
@@ -114,9 +124,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
               ElevatedButton.icon(
                 onPressed: _authenticate,
                 icon: const Icon(Icons.fingerprint, color: Colors.white),
-                label: const Text(
-                  'Unlock',
-                  style: TextStyle(
+                label: Text(
+                  l10n.lockUnlockButton,
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,

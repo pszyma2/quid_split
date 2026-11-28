@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../l10n/app_localizations.dart';
 import '../models/quick_split_bill.dart';
 import '../services/quick_split_service.dart';
 
@@ -22,42 +24,23 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
   final Color _darkColor = const Color(0xFF0F172A);
   final Color _bgColor = const Color(0xFFF8FAFC);
 
-  static const List<String> _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
-  String _formatDate(DateTime dt) {
-    final day = dt.day.toString().padLeft(2, '0');
-    final month = _months[dt.month - 1];
-    final hour = dt.hour.toString().padLeft(2, '0');
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return '$day $month ${dt.year}, $hour:$minute';
+  String _formatDate(DateTime dt, String locale) {
+    return DateFormat('dd MMM yyyy, HH:mm', locale).format(dt);
   }
 
   void _confirmDeleteBill(SavedQuickBill bill) {
+    final l10n = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Delete "${bill.title}"?'),
-        content: const Text(
-          'This will permanently remove this saved bill from your history. This action cannot be undone.',
-        ),
+        title: Text(l10n.historyDeleteTitle(bill.title)),
+        content: Text(l10n.savedBillsDeleteConfirmContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -68,25 +51,30 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
                 widget.onBillDeleted?.call(bill.id);
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Saved bill deleted.')),
+                    SnackBar(content: Text(l10n.savedBillsDeletedSuccess)),
                   );
                 }
               } catch (e) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error deleting bill: $e')),
+                    SnackBar(
+                      content: Text(l10n.savedBillsErrorDeleting(e.toString())),
+                    ),
                   );
                 }
               }
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+            child: Text(
+              l10n.commonDelete,
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildStatusBadge(SavedQuickBill bill) {
+  Widget _buildStatusBadge(SavedQuickBill bill, AppLocalizations l10n) {
     final int totalDebtors = bill.debtors.length;
     final int paidCount = bill.paidDebtorsCount;
 
@@ -98,7 +86,7 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
-          'No friends assigned',
+          l10n.savedBillsNoFriendsAssigned,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -121,7 +109,7 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
             Icon(Icons.check_circle, size: 14, color: _primaryColor),
             const SizedBox(width: 4),
             Text(
-              'All Settled ($paidCount/$totalDebtors)',
+              l10n.savedBillsAllSettled(paidCount, totalDebtors),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
@@ -141,7 +129,11 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
         border: Border.all(color: Colors.amber.shade300),
       ),
       child: Text(
-        '$paidCount/$totalDebtors paid • £${bill.remainingUnpaidAmount.toStringAsFixed(2)} left',
+        l10n.historyPartialPaid(
+          paidCount,
+          totalDebtors,
+          '£${bill.remainingUnpaidAmount.toStringAsFixed(2)}',
+        ),
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.bold,
@@ -153,12 +145,15 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final String locale = Localizations.localeOf(context).languageCode;
+
     return Scaffold(
       backgroundColor: _bgColor,
       appBar: AppBar(
-        title: const Text(
-          'Saved Bills',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        title: Text(
+          l10n.savedBillsTitle,
+          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
         backgroundColor: const Color(0xFFF59E0B),
         iconTheme: const IconThemeData(color: Colors.white),
@@ -172,7 +167,7 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Error loading saved bills: ${snapshot.error}',
+                  l10n.savedBillsErrorLoading(snapshot.error.toString()),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.red),
                 ),
@@ -202,7 +197,7 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'No saved bills yet.',
+                      l10n.savedBillsEmptyTitle,
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -210,10 +205,10 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Split a receipt and tap "Save Bill" to keep track of who paid you back.',
+                    Text(
+                      l10n.savedBillsEmptySubtitle,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 14,
                         color: Color(0xFF64748B),
                       ),
@@ -283,7 +278,11 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${_formatDate(bill.createdAt)} • ${bill.items.length} item(s) • ${bill.people.length} people',
+                                    l10n.savedBillsMeta(
+                                      _formatDate(bill.createdAt, locale),
+                                      bill.items.length,
+                                      bill.people.length,
+                                    ),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: Color(0xFF64748B),
@@ -307,7 +306,7 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _buildStatusBadge(bill),
+                            _buildStatusBadge(bill, l10n),
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -316,7 +315,7 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
                                     Icons.delete_outline,
                                     color: Colors.redAccent,
                                   ),
-                                  tooltip: 'Delete Saved Bill',
+                                  tooltip: l10n.savedBillsDeleteTooltip,
                                   onPressed: () => _confirmDeleteBill(bill),
                                 ),
                                 const Icon(

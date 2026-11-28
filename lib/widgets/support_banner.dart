@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import '../screens/support_screen.dart';
 
 class SupportBanner extends StatelessWidget {
-  final String title;
-  final String subtitle;
+  final String? title;
+  final String? subtitle;
 
   const SupportBanner({
     super.key,
-    this.title = 'Enjoying QuidSplit ad-free?',
-    this.subtitle = 'Buy the indie creator a coffee or a pint',
+    this.title,
+    this.subtitle,
   });
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final String resolvedTitle = title ?? l10n.supportBannerDefaultTitle;
+    final String resolvedSubtitle =
+        subtitle ?? l10n.supportBannerDefaultSubtitle;
     const Color warmAmber = Color(0xFFD97706);
 
     return Material(
@@ -57,7 +62,7 @@ class SupportBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      resolvedTitle,
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
@@ -66,7 +71,7 @@ class SupportBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      subtitle,
+                      resolvedSubtitle,
                       style: const TextStyle(
                         fontSize: 12,
                         color: Color(0xFF64748B),

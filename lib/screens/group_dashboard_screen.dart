@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import '../l10n/app_localizations.dart';
 import '../services/group_service.dart';
 import '../services/auth_service.dart';
 import '../services/region_service.dart';
@@ -122,16 +123,17 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     return resolved;
   }
 
-  Future<String> _resolveAdminName(String adminId) async {
-    if (adminId.isEmpty) return 'Unknown';
+  Future<String> _resolveAdminName(String adminId, String unknownLabel) async {
+    if (adminId.isEmpty) return unknownLabel;
     return await _getCachedUserName(adminId);
   }
 
   void _showCurrencyPicker(String currentCurrency) {
-    const currencies = [
-      ('GBP', '🇬🇧', 'British Pound (£)'),
-      ('PLN', '🇵🇱', 'Polski Złoty (zł)'),
-      ('EUR', '🇪🇺', 'Euro (€)'),
+    final l10n = AppLocalizations.of(context)!;
+    final currencies = [
+      ('GBP', '🇬🇧', l10n.groupCurrencyGbp),
+      ('PLN', '🇵🇱', l10n.groupCurrencyPln),
+      ('EUR', '🇪🇺', l10n.groupCurrencyEur),
     ];
 
     showModalBottomSheet(
@@ -146,9 +148,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Trip Currency',
-                style: TextStyle(
+              Text(
+                l10n.groupTripCurrency,
+                style: const TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w900,
                   color: Color(0xFF0F172A),
@@ -185,7 +187,11 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                     } catch (e) {
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Error updating currency: $e')),
+                          SnackBar(
+                            content: Text(
+                              l10n.groupErrorUpdatingCurrency(e.toString()),
+                            ),
+                          ),
                         );
                       }
                     }
@@ -200,6 +206,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   }
 
   Future<void> _addGhostUser() async {
+    final l10n = AppLocalizations.of(context)!;
     final name = _personNameController.text.trim();
     if (name.isEmpty) return;
 
@@ -214,38 +221,40 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$name added to the group!')),
+          SnackBar(content: Text(l10n.groupPersonAdded(name))),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error adding person: $e')),
+          SnackBar(content: Text(l10n.groupErrorAddingPerson(e.toString()))),
         );
       }
     }
   }
 
   void _showAddPersonDialog() {
+    final l10n = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Add Person'),
+        title: Text(l10n.groupAddPerson),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Add someone who doesn\'t have the app. You can assign expenses to them later.',
-                style: TextStyle(fontSize: 14, color: Colors.grey),
+              Text(
+                l10n.groupAddPersonHint,
+                style: const TextStyle(fontSize: 14, color: Colors.grey),
               ),
               const SizedBox(height: 16),
               TextField(
                 controller: _personNameController,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Friend\'s Name (e.g., Aga)',
-                  prefixIcon: Icon(Icons.person),
+                decoration: InputDecoration(
+                  labelText: l10n.groupFriendNameLabel,
+                  prefixIcon: const Icon(Icons.person),
                 ),
               ),
             ],
@@ -254,12 +263,15 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
             onPressed: _addGhostUser,
-            child: const Text('Add', style: TextStyle(color: Colors.white)),
+            child: Text(
+              l10n.commonAdd,
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -270,6 +282,8 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     List<dynamic> memberIds,
     String currencyCode,
   ) async {
+    final l10n = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -298,15 +312,15 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (builderContext, setDialogState) => AlertDialog(
-            title: const Text('Add New Expense'),
+            title: Text(l10n.groupAddNewExpense),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
                     controller: _titleController,
-                    decoration: const InputDecoration(
-                      labelText: 'What for? (e.g., Pizza, Taxi)',
+                    decoration: InputDecoration(
+                      labelText: l10n.groupExpenseWhatForHint,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -314,15 +328,15 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                     controller: _amountController,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
-                      labelText: 'Amount ($symbol)',
+                      labelText: l10n.transferAmountLabel(symbol),
                       prefixText: '$symbol ',
                     ),
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
-                    decoration: const InputDecoration(
-                      labelText: 'Who paid?',
-                      prefixIcon: Icon(Icons.person),
+                    decoration: InputDecoration(
+                      labelText: l10n.groupWhoPaid,
+                      prefixIcon: const Icon(Icons.person),
                     ),
                     initialValue: selectedPayerId,
                     isExpanded: true,
@@ -346,12 +360,15 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Cancel'),
+                child: Text(l10n.commonCancel),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
                 onPressed: () => _addExpense(selectedPayerId ?? currentUid),
-                child: const Text('Add', style: TextStyle(color: Colors.white)),
+                child: Text(
+                  l10n.commonAdd,
+                  style: const TextStyle(color: Colors.white),
+                ),
               ),
             ],
           ),
@@ -361,6 +378,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   }
 
   Future<void> _addExpense(String payerId) async {
+    final l10n = AppLocalizations.of(context)!;
     final amountText = _amountController.text.trim().replaceAll(',', '.');
     final title = _titleController.text.trim();
 
@@ -387,7 +405,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error adding expense: $e')),
+          SnackBar(content: Text(l10n.groupErrorAddingExpense(e.toString()))),
         );
       }
     }
@@ -401,6 +419,8 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     List<dynamic> memberIds,
     String currencyCode,
   ) async {
+    final l10n = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -431,29 +451,29 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (builderContext, setDialogState) => AlertDialog(
-            title: const Text('Edit / Delete Expense'),
+            title: Text(l10n.groupEditDeleteExpense),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
                     controller: editTitleController,
-                    decoration: const InputDecoration(labelText: 'What for?'),
+                    decoration: InputDecoration(labelText: l10n.groupExpenseWhatFor),
                   ),
                   const SizedBox(height: 16),
                   TextField(
                     controller: editAmountController,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
-                      labelText: 'Amount ($symbol)',
+                      labelText: l10n.transferAmountLabel(symbol),
                       prefixText: '$symbol ',
                     ),
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
-                    decoration: const InputDecoration(
-                      labelText: 'Who paid?',
-                      prefixIcon: Icon(Icons.person),
+                    decoration: InputDecoration(
+                      labelText: l10n.groupWhoPaid,
+                      prefixIcon: const Icon(Icons.person),
                     ),
                     initialValue: selectedPayerId,
                     isExpanded: true,
@@ -491,23 +511,27 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                     }
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Expense deleted successfully')),
+                        SnackBar(content: Text(l10n.groupExpenseDeleted)),
                       );
                     }
                   } catch (e) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Error deleting expense: $e')),
+                        SnackBar(
+                          content: Text(
+                            l10n.groupErrorDeletingExpense(e.toString()),
+                          ),
+                        ),
                       );
                     }
                   }
                 },
                 icon: const Icon(Icons.delete, size: 18),
-                label: const Text('Delete'),
+                label: Text(l10n.commonDelete),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Cancel'),
+                child: Text(l10n.commonCancel),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: _primaryColor),
@@ -536,18 +560,25 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                     }
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Expense updated successfully')),
+                        SnackBar(content: Text(l10n.groupExpenseUpdated)),
                       );
                     }
                   } catch (e) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Error updating expense: $e')),
+                        SnackBar(
+                          content: Text(
+                            l10n.groupErrorUpdatingExpense(e.toString()),
+                          ),
+                        ),
                       );
                     }
                   }
                 },
-                child: const Text('Save', style: TextStyle(color: Colors.white)),
+                child: Text(
+                  l10n.commonSave,
+                  style: const TextStyle(color: Colors.white),
+                ),
               ),
             ],
           ),
@@ -557,18 +588,19 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   }
 
   Future<void> _settleGroup() async {
+    final l10n = AppLocalizations.of(context)!;
     setState(() => _isSettling = true);
     try {
       await _groupService.settleGroup(widget.groupId, _effectiveCurrentUserId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Group settled successfully!')),
+          SnackBar(content: Text(l10n.groupSettledSuccess)),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error settling group: $e')),
+          SnackBar(content: Text(l10n.groupErrorSettling(e.toString()))),
         );
       }
     } finally {
@@ -582,13 +614,14 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     double amount,
     String currencyCode,
   ) async {
+    final l10n = AppLocalizations.of(context)!;
     try {
       final doc = await _firestore.collection('users').doc(creditorId).get();
 
       if (!doc.exists) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('This user does not have an account.')),
+            SnackBar(content: Text(l10n.groupUserNoAccount)),
           );
         }
         return;
@@ -613,7 +646,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
       if (!hasUk && !hasBlik && !hasPlAcc && !hasIban && paymentLink.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('No bank details saved for $realName.')),
+            SnackBar(content: Text(l10n.groupNoBankDetails(realName))),
           );
         }
         return;
@@ -627,23 +660,23 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
       final String formattedMoney = _formatAmount(amount, currencyCode);
 
       final StringBuffer shareBuf = StringBuffer();
-      shareBuf.writeln('QuidSplit settlement: $formattedMoney to $realName.');
+      shareBuf.writeln(l10n.groupShareSettlementHeader(formattedMoney, realName));
       if (paymentLink.isNotEmpty) {
-        shareBuf.writeln('Pay online: $paymentLink');
+        shareBuf.writeln(l10n.groupSharePayOnline(paymentLink));
       }
       if (hasBlik) {
-        shareBuf.writeln('BLIK na telefon: ${_formatBlikPhone(blikPhone)}');
+        shareBuf.writeln(l10n.groupShareBlik(_formatBlikPhone(blikPhone)));
       }
       if (hasPlAcc) {
-        shareBuf.writeln('NRB: $plAccountNumber');
+        shareBuf.writeln(l10n.groupShareNrb(plAccountNumber));
       }
       if (hasIban) {
-        if (ibanName.isNotEmpty) shareBuf.writeln('Recipient: $ibanName');
-        shareBuf.writeln('IBAN: $iban');
+        if (ibanName.isNotEmpty) shareBuf.writeln(l10n.groupShareRecipient(ibanName));
+        shareBuf.writeln(l10n.groupShareIban(iban));
       }
       if (hasUk) {
-        if (displaySortCode.isNotEmpty) shareBuf.writeln('Sort Code: $displaySortCode');
-        if (accountNumber.isNotEmpty) shareBuf.writeln('Account: $accountNumber');
+        if (displaySortCode.isNotEmpty) shareBuf.writeln(l10n.groupShareSortCode(displaySortCode));
+        if (accountNumber.isNotEmpty) shareBuf.writeln(l10n.groupShareAccount(accountNumber));
       }
       final String shareMessage = shareBuf.toString().trim();
 
@@ -653,7 +686,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
           builder: (dialogContext) => AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: Text(
-              'Pay $realName',
+              l10n.groupPayUser(realName),
               textAlign: TextAlign.center,
               style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
             ),
@@ -708,7 +741,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                       child: Column(
                         children: [
                           Text(
-                            'BLIK NA TELEFON',
+                            l10n.groupBlikHeading,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -736,11 +769,11 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                 onPressed: () {
                                   Clipboard.setData(ClipboardData(text: blikPhone));
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('BLIK phone copied!')),
+                                    SnackBar(content: Text(l10n.groupBlikPhoneCopied)),
                                   );
                                 },
                                 icon: const Icon(Icons.copy, size: 15),
-                                label: const Text('Copy Phone'),
+                                label: Text(l10n.transferCopyPhone),
                               ),
                               OutlinedButton.icon(
                                 onPressed: () {
@@ -749,11 +782,11 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                       .replaceAll('.', ',');
                                   Clipboard.setData(ClipboardData(text: cleanAmt));
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Amount copied!')),
+                                    SnackBar(content: Text(l10n.transferAmountCopied)),
                                   );
                                 },
                                 icon: const Icon(Icons.copy, size: 15),
-                                label: const Text('Copy Amount'),
+                                label: Text(l10n.transferCopyAmount),
                               ),
                             ],
                           ),
@@ -777,9 +810,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'ACCOUNT NUMBER (NRB)',
-                                  style: TextStyle(
+                                Text(
+                                  l10n.bankSummaryNrb,
+                                  style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
                                     color: Color(0xFF64748B),
@@ -802,7 +835,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                             onPressed: () {
                               Clipboard.setData(ClipboardData(text: plAccountNumber));
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('NRB copied!')),
+                                SnackBar(content: Text(l10n.groupNrbCopied)),
                               );
                             },
                           ),
@@ -823,9 +856,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                       child: Column(
                         children: [
                           if (paymentLink.isEmpty) ...[
-                            const Text(
-                              'SEPA EPC QR Code',
-                              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                            Text(
+                              l10n.groupSepaEpcQrCode,
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                             ),
                             const SizedBox(height: 8),
                             SizedBox(
@@ -863,9 +896,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      'IBAN (SEPA)',
-                                      style: TextStyle(
+                                    Text(
+                                      l10n.bankSummaryIban,
+                                      style: const TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
                                         color: Color(0xFF64748B),
@@ -888,7 +921,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                 onPressed: () {
                                   Clipboard.setData(ClipboardData(text: iban));
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('IBAN copied!')),
+                                    SnackBar(content: Text(l10n.groupIbanCopied)),
                                   );
                                 },
                               ),
@@ -916,9 +949,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'SORT CODE',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                                  Text(
+                                    l10n.bankSummarySortCode,
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -934,11 +967,11 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                               ),
                               IconButton(
                                 icon: const Icon(Icons.copy, size: 20, color: Color(0xFF64748B)),
-                                tooltip: 'Copy Sort Code',
+                                tooltip: l10n.groupCopySortCode,
                                 onPressed: () {
                                   Clipboard.setData(ClipboardData(text: cleanSortCode));
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Sort Code copied!')),
+                                    SnackBar(content: Text(l10n.groupSortCodeCopied)),
                                   );
                                 },
                               ),
@@ -951,9 +984,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'ACCOUNT NUMBER',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                                  Text(
+                                    l10n.bankSummaryAccountNumber,
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -969,11 +1002,11 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                               ),
                               IconButton(
                                 icon: const Icon(Icons.copy, size: 20, color: Color(0xFF64748B)),
-                                tooltip: 'Copy Account Number',
+                                tooltip: l10n.groupCopyAccountNumber,
                                 onPressed: () {
                                   Clipboard.setData(ClipboardData(text: accountNumber));
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Account Number copied!')),
+                                    SnackBar(content: Text(l10n.groupAccountNumberCopied)),
                                   );
                                 },
                               ),
@@ -992,14 +1025,14 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       icon: const Icon(Icons.share, color: Color(0xFF0F172A), size: 20),
-                      label: const Text(
-                        'Copy for WhatsApp / SMS',
-                        style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.bold),
+                      label: Text(
+                        l10n.groupCopyForWhatsapp,
+                        style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.bold),
                       ),
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: shareMessage));
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Payment message copied! Paste it into WhatsApp or SMS.')),
+                          SnackBar(content: Text(l10n.groupPaymentMessageCopied)),
                         );
                       },
                     ),
@@ -1010,7 +1043,10 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Close', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: Text(
+                  l10n.commonClose,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -1054,6 +1090,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     required List<dynamic> settlement,
   }) async {
     if (_isSharingSummary) return;
+    final l10n = AppLocalizations.of(context)!;
 
     setState(() => _isSharingSummary = true);
     try {
@@ -1070,33 +1107,38 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
 
       final StringBuffer sb = StringBuffer();
       final String heading = tripName.isNotEmpty
-          ? 'QuidSplit — $tripName'
-          : 'QuidSplit — Trip Summary (PIN: $tripPin)';
+          ? l10n.groupSummaryHeadingName(tripName)
+          : l10n.groupSummaryHeadingPin(tripPin);
 
       sb.writeln(heading);
       sb.writeln(
-        'Total spent: ${_formatAmount(totalSpent, currencyCode)} ($memberCount ${memberCount == 1 ? 'person' : 'people'})',
+        l10n.groupSummaryTotalSpent(
+          _formatAmount(totalSpent, currencyCode),
+          l10n.groupPersonCount(memberCount),
+        ),
       );
-      sb.writeln('Share per person: ${_formatAmount(perPerson, currencyCode)}');
+      sb.writeln(
+        l10n.groupSummaryPerPerson(_formatAmount(perPerson, currencyCode)),
+      );
 
       if (sortedPaid.isNotEmpty) {
-        sb.writeln('\nWho paid:');
+        sb.writeln('\n${l10n.groupSummaryWhoPaid}');
         for (final PaidEntry entry in sortedPaid) {
-          final String name = realNames[entry.key] ?? 'Unknown';
+          final String name = realNames[entry.key] ?? l10n.commonUnknown;
           sb.writeln('• $name: ${_formatAmount(entry.value, currencyCode)}');
         }
       }
 
-      sb.writeln('\nFinal Settlement:');
+      sb.writeln('\n${l10n.groupSummaryFinalSettlement}');
       if (settlement.isEmpty) {
-        sb.writeln('Everyone is even — no transfers needed!');
+        sb.writeln(l10n.groupSummaryEveryoneEven);
       } else {
         for (final dynamic s in settlement) {
           final double amount = (s['amount'] as num).toDouble();
-          final String fromName = realNames[s['fromUserId'].toString()] ?? 'Unknown';
-          final String toName = realNames[s['toUserId'].toString()] ?? 'Unknown';
+          final String fromName = realNames[s['fromUserId'].toString()] ?? l10n.commonUnknown;
+          final String toName = realNames[s['toUserId'].toString()] ?? l10n.commonUnknown;
           final bool isPaid = s['isPaid'] ?? false;
-          final String statusSuffix = isPaid ? ' (Paid)' : '';
+          final String statusSuffix = isPaid ? l10n.groupSummaryPaidSuffix : '';
           sb.writeln('• $fromName → $toName: ${_formatAmount(amount, currencyCode)}$statusSuffix');
         }
       }
@@ -1107,7 +1149,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error sharing summary: $e')),
+          SnackBar(content: Text(l10n.groupErrorSharingSummary(e.toString()))),
         );
       }
     } finally {
@@ -1116,6 +1158,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   }
 
   Widget _buildTripSummaryCard({
+    required AppLocalizations l10n,
     required String currencyCode,
     required double totalSpent,
     required double perPerson,
@@ -1143,9 +1186,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'TOTAL SPENT',
-                        style: TextStyle(
+                      Text(
+                        l10n.groupTotalSpentLabel,
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF64748B),
@@ -1163,7 +1206,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '$expenseCount ${expenseCount == 1 ? 'expense' : 'expenses'}',
+                        l10n.groupExpenseCount(expenseCount),
                         style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFF64748B),
@@ -1181,9 +1224,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'PER PERSON',
-                        style: TextStyle(
+                      Text(
+                        l10n.groupPerPersonLabel,
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF64748B),
@@ -1201,7 +1244,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '$memberCount ${memberCount == 1 ? 'person' : 'people'}',
+                        l10n.groupPersonCount(memberCount),
                         style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFF64748B),
@@ -1233,10 +1276,10 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                       color: _primaryColor,
                     ),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Who paid what',
-                        style: TextStyle(
+                        l10n.groupWhoPaidWhat,
+                        style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF0F172A),
@@ -1305,6 +1348,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   }
 
   Widget _buildSettlementResults({
+    required AppLocalizations l10n,
     required List<dynamic> settlement,
     required bool isAdmin,
     required List<QueryDocumentSnapshot> expenses,
@@ -1331,9 +1375,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Final Settlement',
-                  style: TextStyle(
+                Text(
+                  l10n.groupFinalSettlement,
+                  style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
                     color: Color(0xFF0F172A),
@@ -1370,9 +1414,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                           ),
                         )
                       : const Icon(Icons.share, size: 18),
-                  label: const Text(
-                    'Share',
-                    style: TextStyle(
+                  label: Text(
+                    l10n.commonShare,
+                    style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 13,
                     ),
@@ -1382,6 +1426,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
             ),
             const SizedBox(height: 16),
             _buildTripSummaryCard(
+              l10n: l10n,
               currencyCode: currencyCode,
               totalSpent: totalSpent,
               perPerson: perPerson,
@@ -1391,13 +1436,13 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
             ),
             const SizedBox(height: 16),
             if (settlement.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12.0),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12.0),
                 child: Center(
                   child: Text(
-                    'Group settled! Everyone is even.',
+                    l10n.groupSettledEven,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
               )
@@ -1447,7 +1492,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                           color: isPaid ? Colors.grey : Colors.green,
                         ),
                         title: Text(
-                          '$fromName must pay $toName',
+                          l10n.groupMustPay(fromName, toName),
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             decoration: isPaid ? TextDecoration.lineThrough : null,
@@ -1455,7 +1500,13 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                           ),
                         ),
                         subtitle: isPaid
-                            ? Text('Settled', style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold))
+                            ? Text(
+                                l10n.historySettled,
+                                style: TextStyle(
+                                  color: Colors.grey.shade500,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              )
                             : null,
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1463,7 +1514,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                             if (!isPaid)
                               IconButton(
                                 icon: Icon(Icons.account_balance, color: _primaryColor),
-                                tooltip: 'Payment Details',
+                                tooltip: l10n.groupPaymentDetailsTooltip,
                                 onPressed: () => _showPaymentDetails(
                                   toId,
                                   toName,
@@ -1499,7 +1550,11 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                     } catch (e) {
                                       if (mounted) {
                                         ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(content: Text('Error: $e')),
+                                          SnackBar(
+                                            content: Text(
+                                              l10n.commonError(e.toString()),
+                                            ),
+                                          ),
                                         );
                                       }
                                     }
@@ -1520,6 +1575,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   }
 
   Widget _buildBottomActionPanel(
+    AppLocalizations l10n,
     bool isAdmin,
     String adminName,
     List<dynamic> members,
@@ -1549,7 +1605,10 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _showAddPersonDialog,
                     icon: const Icon(Icons.person_add, color: Colors.white, size: 20),
-                    label: const Text('Add Person', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    label: Text(
+                      l10n.groupAddPerson,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color.fromARGB(255, 19, 45, 105),
                       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1562,7 +1621,10 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                   child: ElevatedButton.icon(
                     onPressed: () => _showAddExpenseDialog(members, currencyCode),
                     icon: const Icon(Icons.add, color: Colors.white, size: 20),
-                    label: const Text('Add Expense', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    label: Text(
+                      l10n.groupAddExpense,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _primaryColor,
                       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1583,7 +1645,10 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                 ),
                 child: _isSettling
                     ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('Settle Up Group', style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold)),
+                    : Text(
+                        l10n.groupSettleUpButton,
+                        style: const TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
               ),
             ] else ...[
               const SizedBox(height: 14),
@@ -1601,7 +1666,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Only the group admin ($adminName) can settle up and close this trip.',
+                        l10n.groupOnlyAdminCanSettle(adminName),
                         style: const TextStyle(
                           fontSize: 13,
                           color: Color(0xFF475569),
@@ -1621,6 +1686,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final String currentUid = _effectiveCurrentUserId;
 
     return StreamBuilder<DocumentSnapshot>(
@@ -1630,24 +1696,24 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
           return Scaffold(
             backgroundColor: const Color(0xFFF8FAFC),
             appBar: AppBar(
-              title: const Text(
-                'Group Dashboard',
-                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+              title: Text(
+                l10n.groupDashboardTitle,
+                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
               ),
               backgroundColor: _primaryColor,
               iconTheme: const IconThemeData(color: Colors.white),
               elevation: 0,
             ),
-            body: const Center(child: Text('Error loading group data.')),
+            body: Center(child: Text(l10n.groupErrorLoadingData)),
           );
         }
         if (groupSnapshot.connectionState == ConnectionState.waiting) {
           return Scaffold(
             backgroundColor: const Color(0xFFF8FAFC),
             appBar: AppBar(
-              title: const Text(
-                'Group Dashboard',
-                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+              title: Text(
+                l10n.groupDashboardTitle,
+                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
               ),
               backgroundColor: _primaryColor,
               iconTheme: const IconThemeData(color: Colors.white),
@@ -1662,15 +1728,15 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
           return Scaffold(
             backgroundColor: const Color(0xFFF8FAFC),
             appBar: AppBar(
-              title: const Text(
-                'Group Dashboard',
-                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+              title: Text(
+                l10n.groupDashboardTitle,
+                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
               ),
               backgroundColor: _primaryColor,
               iconTheme: const IconThemeData(color: Colors.white),
               elevation: 0,
             ),
-            body: const Center(child: Text('Group not found.')),
+            body: Center(child: Text(l10n.groupNotFound)),
           );
         }
 
@@ -1688,7 +1754,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
           backgroundColor: const Color(0xFFF8FAFC),
           appBar: AppBar(
             title: Text(
-              tripName.isNotEmpty ? tripName : 'Group Dashboard',
+              tripName.isNotEmpty ? tripName : l10n.groupDashboardTitle,
               style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
             ),
             backgroundColor: _primaryColor,
@@ -1721,7 +1787,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
             ],
           ),
           body: FutureBuilder<String>(
-            future: _resolveAdminName(adminId),
+            future: _resolveAdminName(adminId, l10n.commonUnknown),
             builder: (context, adminSnapshot) {
               final String adminName = adminSnapshot.data ?? '...';
 
@@ -1744,9 +1810,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                           padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
                           child: Column(
                             children: [
-                              const Text(
-                                'Group PIN',
-                                style: TextStyle(
+                              Text(
+                                l10n.groupPinLabel,
+                                style: const TextStyle(
                                   color: Color(0xFF0F172A),
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
@@ -1776,7 +1842,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                     Icon(Icons.admin_panel_settings, color: _primaryColor, size: 16),
                                     const SizedBox(width: 6),
                                     Text(
-                                      'Admin: $adminName • $currencyCode',
+                                      l10n.groupAdminBadge(adminName, currencyCode),
                                       style: const TextStyle(
                                         color: Color(0xFF0F172A),
                                         fontSize: 13,
@@ -1791,17 +1857,20 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                   margin: const EdgeInsets.only(top: 12),
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                   decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(12)),
-                                  child: const Text('SETTLED & CLOSED', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                  child: Text(
+                                    l10n.groupSettledClosedBadge,
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                  ),
                                 ),
                             ],
                           ),
                         ),
                       ),
                       if (expenseSnapshot.hasError)
-                        const SliverToBoxAdapter(
+                        SliverToBoxAdapter(
                           child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Center(child: Text('Error loading expenses.')),
+                            padding: const EdgeInsets.all(24),
+                            child: Center(child: Text(l10n.groupErrorLoadingExpenses)),
                           ),
                         )
                       else if (expenseSnapshot.connectionState == ConnectionState.waiting)
@@ -1812,13 +1881,13 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                           ),
                         )
                       else if (expenses.isEmpty)
-                        const SliverToBoxAdapter(
+                        SliverToBoxAdapter(
                           child: Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
                             child: Center(
                               child: Text(
-                                'No expenses yet. Add the first one!',
-                                style: TextStyle(color: Colors.grey, fontSize: 16),
+                                l10n.groupNoExpensesYet,
+                                style: const TextStyle(color: Colors.grey, fontSize: 16),
                               ),
                             ),
                           ),
@@ -1834,7 +1903,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                 final expData = expDoc.data() as JsonMap;
 
                                 final amount = (expData['amount'] as num?)?.toDouble() ?? 0.0;
-                                final title = expData['title'] ?? 'Unknown';
+                                final title = expData['title'] ?? l10n.commonUnknown;
                                 final String paidById = expData['paidBy'] ?? currentUid;
 
                                 return Card(
@@ -1853,7 +1922,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                         );
                                       } else {
                                         ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(content: Text('Cannot edit expenses in a settled group.')),
+                                          SnackBar(content: Text(l10n.groupCannotEditSettled)),
                                         );
                                       }
                                     },
@@ -1868,7 +1937,11 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                       builder: (context, snapshot) {
                                         final name = snapshot.data ??
                                             (_userNameCache[paidById] ?? '...');
-                                        return Text(!isClosed ? 'Paid by: $name (Tap to edit)' : 'Paid by: $name');
+                                        return Text(
+                                          !isClosed
+                                              ? l10n.groupPaidByTapToEdit(name)
+                                              : l10n.groupPaidBy(name),
+                                        );
                                       },
                                     ),
                                     trailing: Text(
@@ -1885,6 +1958,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                       if (isClosed)
                         SliverToBoxAdapter(
                           child: _buildSettlementResults(
+                            l10n: l10n,
                             settlement: settlementData,
                             isAdmin: isAdmin,
                             expenses: expenses,
@@ -1900,6 +1974,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                           child: Align(
                             alignment: Alignment.bottomCenter,
                             child: _buildBottomActionPanel(
+                              l10n,
                               isAdmin,
                               adminName,
                               members,

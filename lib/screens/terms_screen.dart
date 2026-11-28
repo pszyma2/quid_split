@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../l10n/app_localizations.dart';
 import 'home_screen.dart';
 
 class TermsScreen extends StatefulWidget {
@@ -23,6 +24,7 @@ class _TermsScreenState extends State<TermsScreen> {
 
   Future<void> _acceptAndContinue() async {
     if (!_isAccepted || _isSaving) return;
+    final l10n = AppLocalizations.of(context)!;
 
     setState(() => _isSaving = true);
 
@@ -48,7 +50,7 @@ class _TermsScreenState extends State<TermsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error saving acceptance: $e')),
+          SnackBar(content: Text(l10n.termsErrorSaving(e.toString()))),
         );
       }
     } finally {
@@ -58,11 +60,13 @@ class _TermsScreenState extends State<TermsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
       body: Column(
         children: [
-          _buildHeader(context),
+          _buildHeader(context, l10n),
           Expanded(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
@@ -73,37 +77,33 @@ class _TermsScreenState extends State<TermsScreen> {
                   _buildInfoCard(
                     icon: Icons.verified_user_rounded,
                     color: const Color(0xFF0F172A),
-                    title: 'Terms of Use & Disclaimer',
-                    body:
-                        'QuidSplit (by PaG Studio) is strictly a bill-splitting calculator and QR/link generator. We are not a bank or a payment institution, and we never hold, receive, or process your funds directly.',
+                    title: l10n.termsCardDisclaimerTitle,
+                    body: l10n.termsCardDisclaimerBody,
                   ),
                   const SizedBox(height: 14),
                   _buildInfoCard(
                     icon: Icons.receipt_long_rounded,
                     color: const Color(0xFFF59E0B),
-                    title: '1. Quick Bill Split (OCR & Itemised)',
-                    body:
-                        'Scan paper receipts or enter items manually, assign dishes and drinks to people at the table, and calculate proportional service charges or tips. Text recognition runs locally on your device, and final reimbursements take place outside QuidSplit via your own banking app or payment link.',
+                    title: l10n.termsCard1Title,
+                    body: l10n.termsCard1Body,
                   ),
                   const SizedBox(height: 14),
                   _buildInfoCard(
                     icon: Icons.qr_code_2_rounded,
                     color: const Color(0xFF8B5CF6),
-                    title: '2. Free Bank Transfer (QR / Link)',
-                    body:
-                        'QuidSplit generates a QR code or payment link for direct transfers with no amount or usage limits. To use this feature, you need an account with Revolut, Monzo, Starling Bank, or PayPal, as those providers execute the actual transfer outside our app.',
+                    title: l10n.termsCard2Title,
+                    body: l10n.termsCard2Body,
                   ),
                   const SizedBox(height: 14),
                   _buildInfoCard(
                     icon: Icons.flight_takeoff_rounded,
                     color: const Color(0xFF10B981),
-                    title: '3. Group Trips & Bank Details',
-                    body:
-                        'Group Trips tracks shared expenses and calculates who owes whom. Final settlements take place outside QuidSplit—either via Revolut, Monzo, Starling Bank, or PayPal, or by making a standard bank transfer in your own banking app. To make standard bank transfers easier, the app may display the recipient\'s Sort Code and Account Number (only if they choose to save them in their profile).',
+                    title: l10n.termsCard3Title,
+                    body: l10n.termsCard3Body,
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Terms Version $_currentTermsVersion • PaG Studio • Made in the UK 🇬🇧',
+                    l10n.termsVersionFooter(_currentTermsVersion),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12,
@@ -115,13 +115,13 @@ class _TermsScreenState extends State<TermsScreen> {
               ),
             ),
           ),
-          if (!widget.isReadOnly) _buildBottomAcceptanceBar(),
+          if (!widget.isReadOnly) _buildBottomAcceptanceBar(l10n),
         ],
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, AppLocalizations l10n) {
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -155,7 +155,10 @@ class _TermsScreenState extends State<TermsScreen> {
                 Padding(
                   padding: const EdgeInsets.only(right: 12),
                   child: IconButton(
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: Colors.white,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ),
@@ -165,7 +168,9 @@ class _TermsScreenState extends State<TermsScreen> {
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.2),
+                  ),
                 ),
                 child: const Icon(
                   Icons.gavel_rounded,
@@ -178,9 +183,9 @@ class _TermsScreenState extends State<TermsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Terms & Disclaimer',
-                      style: TextStyle(
+                    Text(
+                      l10n.profileTermsTitle,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 21,
                         fontWeight: FontWeight.w900,
@@ -190,8 +195,8 @@ class _TermsScreenState extends State<TermsScreen> {
                     const SizedBox(height: 2),
                     Text(
                       widget.isReadOnly
-                          ? 'HOW QUIDSPLIT WORKS'
-                          : 'PLEASE READ & ACCEPT TO CONTINUE',
+                          ? l10n.termsHeaderReadOnlySubtitle
+                          : l10n.termsHeaderAcceptSubtitle,
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.7),
                         fontSize: 10,
@@ -270,7 +275,7 @@ class _TermsScreenState extends State<TermsScreen> {
     );
   }
 
-  Widget _buildBottomAcceptanceBar() {
+  Widget _buildBottomAcceptanceBar(AppLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
       decoration: BoxDecoration(
@@ -305,10 +310,10 @@ class _TermsScreenState extends State<TermsScreen> {
                         setState(() => _isAccepted = val ?? false);
                       },
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'I understand how QuidSplit works and accept the Terms & Disclaimer above.',
-                        style: TextStyle(
+                        l10n.termsCheckboxLabel,
+                        style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
                           color: Color(0xFF0F172A),
@@ -341,9 +346,9 @@ class _TermsScreenState extends State<TermsScreen> {
                         strokeWidth: 2.5,
                       ),
                     )
-                  : const Text(
-                      'Accept & Continue',
-                      style: TextStyle(
+                  : Text(
+                      l10n.termsAcceptContinueButton,
+                      style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
