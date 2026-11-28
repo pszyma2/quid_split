@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+typedef JsonMap = Map<String, dynamic>;
+
 class BillItem {
   final String id;
   String name;
@@ -22,7 +24,7 @@ class BillItem {
     );
   }
 
-  Map<String, dynamic> toMap() {
+  JsonMap toMap() {
     return {
       'id': id,
       'name': name,
@@ -31,7 +33,7 @@ class BillItem {
     };
   }
 
-  factory BillItem.fromMap(Map<String, dynamic> map) {
+  factory BillItem.fromMap(JsonMap map) {
     final rawAssigned = map['assignedTo'] as List<dynamic>? ?? [];
     return BillItem(
       id: (map['id'] ?? '').toString(),
@@ -51,6 +53,7 @@ class SavedQuickBill {
   final double tipPercent;
   final bool useCustomTipAmount;
   final double customTipAmount;
+  final String? liveSessionCode;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -63,6 +66,7 @@ class SavedQuickBill {
     required this.tipPercent,
     required this.useCustomTipAmount,
     required this.customTipAmount,
+    this.liveSessionCode,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -106,7 +110,7 @@ class SavedQuickBill {
 
   List<String> get debtors {
     return people
-        .where((person) => person != 'You' && personGrandTotal(person) > 0.005)
+        .where((person) => personGrandTotal(person) > 0.005)
         .toList();
   }
 
@@ -124,7 +128,7 @@ class SavedQuickBill {
         .fold(0.0, (acc, person) => acc + personGrandTotal(person));
   }
 
-  Map<String, dynamic> toFirestoreMap({required bool isNew}) {
+  JsonMap toFirestoreMap({required bool isNew}) {
     final map = <String, dynamic>{
       'title': title,
       'people': people,
@@ -137,6 +141,10 @@ class SavedQuickBill {
       'updatedAt': FieldValue.serverTimestamp(),
     };
 
+    if (liveSessionCode != null && liveSessionCode!.isNotEmpty) {
+      map['liveSessionCode'] = liveSessionCode;
+    }
+
     if (isNew) {
       map['createdAt'] = FieldValue.serverTimestamp();
     }
@@ -146,9 +154,8 @@ class SavedQuickBill {
 
   factory SavedQuickBill.fromFirestore(DocumentSnapshot doc) {
     final rawData = doc.data();
-    final Map<String, dynamic> data =
-        rawData is Map<String, dynamic> ? rawData : {};
-    final rawPeople = data['people'] as List<dynamic>? ?? ['You'];
+    final JsonMap data = rawData is JsonMap ? rawData : {};
+    final rawPeople = data['people'] as List<dynamic>? ?? [];
     final rawPaid = data['paidPeople'] as List<dynamic>? ?? [];
     final rawItems = data['items'] as List<dynamic>? ?? [];
 
@@ -156,17 +163,19 @@ class SavedQuickBill {
     final updatedTs = data['updatedAt'] as Timestamp?;
     final now = DateTime.now();
 
-    final peopleList = rawPeople.map((e) => e.toString()).toList();
-    if (!peopleList.contains('You')) {
-      peopleList.insert(0, 'You');
-    }
+    final peopleList = rawPeople
+        .map((e) => e.toString())
+        .where((name) => name.isNotEmpty && name != 'You')
+        .toList();
 
     final List<BillItem> parsedItems = [];
     for (final rawItem in rawItems) {
-      if (rawItem is Map<String, dynamic>) {
+      if (rawItem is JsonMap) {
         parsedItems.add(BillItem.fromMap(rawItem));
       }
     }
+
+    final rawCode = (data['liveSessionCode'] ?? '').toString().trim();
 
     return SavedQuickBill(
       id: doc.id,
@@ -177,6 +186,7 @@ class SavedQuickBill {
       tipPercent: (data['tipPercent'] as num?)?.toDouble() ?? 0.0,
       useCustomTipAmount: data['useCustomTipAmount'] == true,
       customTipAmount: (data['customTipAmount'] as num?)?.toDouble() ?? 0.0,
+      liveSessionCode: rawCode.isNotEmpty ? rawCode : null,
       createdAt: createdTs?.toDate() ?? now,
       updatedAt: updatedTs?.toDate() ?? createdTs?.toDate() ?? now,
     );

@@ -564,16 +564,20 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
         }
       }
 
+      final cleanPeople =
+          session.people.where((p) => p.isNotEmpty && p != 'You').toList();
+
       if (_savedBillId == null) {
         final newBill = SavedQuickBill(
           id: '',
           title: title,
-          people: List<String>.from(session.people),
+          people: cleanPeople,
           paidPeople: settledPeople,
           items: convertedItems,
           tipPercent: session.tipPercent,
           useCustomTipAmount: session.useCustomTipAmount,
           customTipAmount: session.customTipAmount,
+          liveSessionCode: session.code,
           createdAt: now,
           updatedAt: now,
         );
@@ -590,12 +594,13 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
         final updatedBill = SavedQuickBill(
           id: _savedBillId!,
           title: title,
-          people: List<String>.from(session.people),
+          people: cleanPeople,
           paidPeople: settledPeople,
           items: convertedItems,
           tipPercent: session.tipPercent,
           useCustomTipAmount: session.useCustomTipAmount,
           customTipAmount: session.customTipAmount,
+          liveSessionCode: session.code,
           createdAt: now,
           updatedAt: now,
         );
@@ -1094,6 +1099,36 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                   Navigator.pop(sheetContext);
                   _scanAnotherReceipt(session, ImageSource.gallery);
                 },
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _bgColor,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      size: 18,
+                      color: Color(0xFF64748B),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Tip: Always double-check scanned items against the receipt total — folds, glare, or faint print can occasionally misread a digit. Tap any item to edit.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -2373,7 +2408,9 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                                               : _primaryColor,
                                         ),
                                       ),
-                                      if (isHost)
+                                      if (isHost ||
+                                          transfer.from == widget.myName ||
+                                          transfer.to == widget.myName)
                                         Checkbox(
                                           value: isSettled,
                                           activeColor: _primaryColor,

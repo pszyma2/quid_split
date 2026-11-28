@@ -8,6 +8,11 @@ import '../services/group_service.dart';
 import '../services/auth_service.dart';
 import '../services/region_service.dart';
 
+typedef StringMap = Map<String, String>;
+typedef StringList = List<String>;
+typedef PaidEntry = MapEntry<String, double>;
+typedef JsonMap = Map<String, dynamic>;
+
 class GroupDashboardScreen extends StatefulWidget {
   final String groupId;
   final String currentUserId;
@@ -32,7 +37,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _personNameController = TextEditingController();
 
-  final Map<String, String> _userNameCache = {};
+  final StringMap _userNameCache = {};
 
   bool _isSettling = false;
   bool _showPaidBreakdown = false;
@@ -100,13 +105,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     super.dispose();
   }
 
-  Future <String> _getCachedUserName(
-    String uid, {
-    bool showYou = true,
-  }) async {
-    if (showYou && uid == _effectiveCurrentUserId) {
-      return 'You';
-    }
+  Future<String> _getCachedUserName(String uid) async {
     if (_userNameCache.containsKey(uid)) {
       return _userNameCache[uid]!;
     }
@@ -115,20 +114,17 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     return name;
   }
 
-  Future<Map<String, String>> _resolveNamesMap(
-    Iterable<String> ids, {
-    bool showYou = true,
-  }) async {
-    final Map<String, String> resolved = {};
+  Future<StringMap> _resolveNamesMap(Iterable<String> ids) async {
+    final StringMap resolved = {};
     for (final String id in ids) {
-      resolved[id] = await _getCachedUserName(id, showYou: showYou);
+      resolved[id] = await _getCachedUserName(id);
     }
     return resolved;
   }
 
   Future<String> _resolveAdminName(String adminId) async {
     if (adminId.isEmpty) return 'Unknown';
-    return await _getCachedUserName(adminId, showYou: true);
+    return await _getCachedUserName(adminId);
   }
 
   void _showCurrencyPicker(String currentCurrency) {
@@ -281,9 +277,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     );
 
     final String currentUid = _effectiveCurrentUserId;
-    Map<String, String> membersMap = {};
+    final StringMap membersMap = {};
     for (String id in memberIds) {
-      membersMap[id] = await _getCachedUserName(id, showYou: true);
+      membersMap[id] = await _getCachedUserName(id);
     }
 
     if (mounted) Navigator.pop(context);
@@ -411,9 +407,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
       builder: (loadingContext) => const Center(child: CircularProgressIndicator()),
     );
 
-    Map<String, String> membersMap = {};
+    final StringMap membersMap = {};
     for (String id in memberIds) {
-      membersMap[id] = await _getCachedUserName(id, showYou: true);
+      membersMap[id] = await _getCachedUserName(id);
     }
 
     if (mounted) Navigator.pop(context);
@@ -598,7 +594,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
         return;
       }
 
-      final data = doc.data() as Map<String, dynamic>;
+      final data = doc.data() as JsonMap;
       final String realName =
           (data['displayName'] ?? data['name'] ?? creditorName).toString();
       final String sortCode = (data['sortCode'] ?? '').toString().trim();
@@ -1038,7 +1034,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     }
 
     for (final QueryDocumentSnapshot doc in expenses) {
-      final Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+      final JsonMap data = doc.data() as JsonMap;
       final double amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
       final String paidById = (data['paidBy'] ?? _effectiveCurrentUserId).toString();
       totals[paidById] = (totals[paidById] ?? 0.0) + amount;
@@ -1067,12 +1063,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
         allIds.add(s['toUserId'].toString());
       }
 
-      final Map<String, String> realNames = await _resolveNamesMap(
-        allIds,
-        showYou: false,
-      );
+      final StringMap realNames = await _resolveNamesMap(allIds);
 
-      final List<MapEntry<String, double>> sortedPaid = paidTotals.entries.toList()
+      final List<PaidEntry> sortedPaid = paidTotals.entries.toList()
         ..sort((a, b) => b.value.compareTo(a.value));
 
       final StringBuffer sb = StringBuffer();
@@ -1088,7 +1081,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
 
       if (sortedPaid.isNotEmpty) {
         sb.writeln('\nWho paid:');
-        for (final MapEntry<String, double> entry in sortedPaid) {
+        for (final PaidEntry entry in sortedPaid) {
           final String name = realNames[entry.key] ?? 'Unknown';
           sb.writeln('• $name: ${_formatAmount(entry.value, currencyCode)}');
         }
@@ -1130,7 +1123,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     required int expenseCount,
     required Map<String, double> paidTotals,
   }) {
-    final List<MapEntry<String, double>> sortedPaid = paidTotals.entries.toList()
+    final List<PaidEntry> sortedPaid = paidTotals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
     return Container(
@@ -1262,23 +1255,18 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
               ),
             ),
             if (_showPaidBreakdown)
-              FutureBuilder<Map<String, String>>(
+              FutureBuilder<StringMap>(
                 future: _resolveNamesMap(
                   sortedPaid.map((entry) => entry.key),
-                  showYou: true,
                 ),
                 builder: (context, snapshot) {
-                  final Map<String, String> names = snapshot.data ?? {};
+                  final StringMap names = snapshot.data ?? {};
                   return Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: Column(
                       children: sortedPaid.map((entry) {
-                        final String fallbackName =
-                            entry.key == _effectiveCurrentUserId
-                                ? 'You'
-                                : (_userNameCache[entry.key] ?? '...');
                         final String displayName =
-                            names[entry.key] ?? fallbackName;
+                            names[entry.key] ?? (_userNameCache[entry.key] ?? '...');
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Row(
@@ -1421,18 +1409,14 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
 
                 final bool isPaid = s['isPaid'] ?? false;
 
-                return FutureBuilder<List<String>>(
+                return FutureBuilder<StringList>(
                   future: Future.wait([
-                    _getCachedUserName(fromId, showYou: true),
-                    _getCachedUserName(toId, showYou: true),
+                    _getCachedUserName(fromId),
+                    _getCachedUserName(toId),
                   ]),
                   builder: (builderContext, snapshot) {
-                    String fromName = fromId == _effectiveCurrentUserId
-                        ? 'You'
-                        : (_userNameCache[fromId] ?? '...');
-                    String toName = toId == _effectiveCurrentUserId
-                        ? 'You'
-                        : (_userNameCache[toId] ?? '...');
+                    String fromName = _userNameCache[fromId] ?? '...';
+                    String toName = _userNameCache[toId] ?? '...';
 
                     if (snapshot.hasData) {
                       fromName = snapshot.data![0];
@@ -1496,7 +1480,9 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                 decoration: isPaid ? TextDecoration.lineThrough : null,
                               ),
                             ),
-                            if (isAdmin)
+                            if (isAdmin ||
+                                fromId == _effectiveCurrentUserId ||
+                                toId == _effectiveCurrentUserId)
                               Checkbox(
                                 value: isPaid,
                                 activeColor: Colors.grey,
@@ -1671,7 +1657,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
           );
         }
 
-        final groupData = groupSnapshot.data?.data() as Map<String, dynamic>?;
+        final groupData = groupSnapshot.data?.data() as JsonMap?;
         if (groupData == null) {
           return Scaffold(
             backgroundColor: const Color(0xFFF8FAFC),
@@ -1845,7 +1831,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                               (context, index) {
                                 final expDoc = expenses[index];
                                 final expenseId = expDoc.id;
-                                final expData = expDoc.data() as Map<String, dynamic>;
+                                final expData = expDoc.data() as JsonMap;
 
                                 final amount = (expData['amount'] as num?)?.toDouble() ?? 0.0;
                                 final title = expData['title'] ?? 'Unknown';
@@ -1878,12 +1864,10 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                     ),
                                     title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
                                     subtitle: FutureBuilder<String>(
-                                      future: _getCachedUserName(paidById, showYou: true),
+                                      future: _getCachedUserName(paidById),
                                       builder: (context, snapshot) {
                                         final name = snapshot.data ??
-                                            (paidById == currentUid
-                                                ? 'You'
-                                                : (_userNameCache[paidById] ?? '...'));
+                                            (_userNameCache[paidById] ?? '...');
                                         return Text(!isClosed ? 'Paid by: $name (Tap to edit)' : 'Paid by: $name');
                                       },
                                     ),

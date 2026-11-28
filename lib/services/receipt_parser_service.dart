@@ -1,6 +1,11 @@
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'region_service.dart';
+import 'uk_receipt_parser.dart';
+import 'pl_receipt_parser.dart';
+import 'eu_receipt_parser.dart';
+
 
 class ParsedReceiptItem {
   final String name;
@@ -43,188 +48,72 @@ class ReceiptParserService {
     script: TextRecognitionScript.latin,
   );
 
-  static const List<String> _subtotalKeywords = [
-    'subtotal',
-    'sub-total',
-    'sub total',
-  ];
-
-  static const List<String> _finalTotalKeywords = [
-    'total',
-    'amount due',
-    'balance due',
-    'to pay',
-    'suma',
-    'razem',
-  ];
-
-  static const List<String> _discountKeywords = [
-    'discount',
-    'saving',
-    'savings',
-    'clubcard',
-    'nectar',
-    'voucher',
-    'promo',
-    'coupon',
-    'offer',
-    'meal deal',
-    'reduction',
-    'rabat',
-    'znizka',
-    'promocja',
-    'upust',
-  ];
-
-  static const List<String> _ignoredKeywords = [
-    'vat',
-    'tax',
-    'change',
-    'cash',
-    'card',
-    'visa',
-    'mastercard',
-    'amex',
-    'contactless',
-    'apple pay',
-    'google pay',
-    'balance',
-    'tender',
-    'paid',
-    'payment',
-    'auth code',
-    'merchant',
-    'receipt',
-    'table',
-    'guest',
-    'server',
-    'order',
-    'check',
-    'net',
-    'gross',
-    'rounding',
-  ];
-
-  static const List<String> _serviceChargeKeywords = [
-    'service charge',
-    'service',
-    'gratuity',
-    'tip',
-    'optional service',
-    'charge',
-    'charga',
-  ];
+  final UkReceiptParser _ukParser = UkReceiptParser();
+  final PlReceiptParser _plParser = PlReceiptParser();
+  final EuReceiptParser _euParser = EuReceiptParser();
 
   Future<ReceiptParseResult> scanReceipt(File imageFile) async {
     final inputImage = InputImage.fromFile(imageFile);
     final RecognizedText recognizedText =
         await _textRecognizer.processImage(inputImage);
 
-    final List<String> reconstructedRows = _reconstructVisualRows(recognizedText);
-    final List<ParsedReceiptItem> items = [];
-    double? detectedServiceCharge;
-    bool reachedSubtotal = false;
-    bool reachedFinalTotal = false;
-    String? pendingItemName;
+    final List<String> reconstructedRows =
+        _reconstructVisualRows(recognizedText);
+     
+    final String fullText = recognizedText.text;
 
-    final RegExp priceAtEndRegex = RegExp(
-      r'([-−–—])?\s*\(?\s*(?:£|\$|€|GBP|PLN|zł|zl)?\s*([-−–—])?\s*(\d+[.,]\d{2})\s*\)?\s*([-−–—]|CR|cr)?\s*[A-Za-z\*]?$',
-    );
+    final String parserMode = _detectParserRegion(fullText);
+    
 
-    for (final String rawRow in reconstructedRows) {
-      final String row = rawRow.trim();
-      if (row.isEmpty) continue;
-
-      final Match? match = priceAtEndRegex.firstMatch(row);
-      if (match == null) {
-        if (!reachedSubtotal && !reachedFinalTotal) {
-          final String candidate = _cleanItemName(row);
-          final int candidateLetters =
-              RegExp(r'[a-zA-Z]').allMatches(candidate).length;
-          final String lowerCandidate = candidate.toLowerCase();
-          final bool isNoise = lowerCandidate.contains('@') ||
-              lowerCandidate.contains('www.') ||
-              lowerCandidate.contains('http');
-
-          if (candidate.length >= 2 && candidateLetters >= 2 && !isNoise) {
-            pendingItemName = candidate;
-          } else {
-            pendingItemName = null;
-          }
-        }
-        continue;
-      }
-
-      final String rawPrice = match.group(3)!.replaceAll(',', '.');
-      final double? parsedMagnitude = double.tryParse(rawPrice);
-      if (parsedMagnitude == null || parsedMagnitude == 0) {
-        pendingItemName = null;
-        continue;
-      }
-
-      final String matchedSegment = match.group(0) ?? '';
-      final bool hasNegativeMarker = match.group(1) != null ||
-          match.group(2) != null ||
-          match.group(4) != null ||
-          (matchedSegment.contains('(') && matchedSegment.contains(')'));
-
-      String itemName = row.substring(0, match.start).trim();
-      itemName = _cleanItemName(itemName);
-
-      if (itemName.isEmpty && pendingItemName != null) {
-        itemName = pendingItemName;
-      }
-      pendingItemName = null;
-
-      if (itemName.isEmpty || itemName.length < 2) continue;
-
-      final int letterCount =
-          RegExp(r'[a-zA-Z]').allMatches(itemName).length;
-      if (letterCount < 2) continue;
-
-      final String normalizedName = _normalizeOcrText(itemName);
-
-      if (_matchesAnyKeyword(normalizedName, _serviceChargeKeywords)) {
-        detectedServiceCharge ??= parsedMagnitude.abs();
-        continue;
-      }
-
-      if (_matchesAnyKeyword(normalizedName, _subtotalKeywords)) {
-        reachedSubtotal = true;
-        continue;
-      }
-
-      if (_matchesAnyKeyword(normalizedName, _finalTotalKeywords)) {
-        reachedFinalTotal = true;
-        continue;
-      }
-
-      if (reachedFinalTotal) {
-        continue;
-      }
-
-      final bool isDiscount = hasNegativeMarker ||
-          _matchesAnyKeyword(normalizedName, _discountKeywords);
-
-      if (reachedSubtotal && !isDiscount) {
-        continue;
-      }
-
-      if (!isDiscount && _matchesAnyKeyword(normalizedName, _ignoredKeywords)) {
-        continue;
-      }
-
-      final double finalPrice =
-          isDiscount ? -parsedMagnitude.abs() : parsedMagnitude.abs();
-
-      items.add(ParsedReceiptItem(name: itemName, price: finalPrice));
+    switch (parserMode) {
+      case 'PL':
+        return _plParser.parse(reconstructedRows, fullText);
+      case 'EU':
+        return _euParser.parse(reconstructedRows, fullText);
+      case 'UK':
+      default:
+        return _ukParser.parse(reconstructedRows, fullText);
     }
+  }
 
-    return ReceiptParseResult(
-      items: items,
-      detectedServiceCharge: detectedServiceCharge,
-      rawText: recognizedText.text,
-    );
+  String _detectParserRegion(String rawText) {
+    final String lower = rawText.toLowerCase();
+
+    final bool hasPlMarkers = lower.contains('paragon fiskalny') ||
+        lower.contains('sprzedaz opodatkowana') ||
+        lower.contains('sprzedaż opodatkowana') ||
+        lower.contains('suma pln') ||
+        lower.contains('ptu ') ||
+        lower.contains('nip:') ||
+        lower.contains('nip ') ||
+        lower.contains(' zł') ||
+        lower.contains(' pln');
+    if (hasPlMarkers) return 'PL';
+
+    final bool hasUkMarkers = lower.contains('£') ||
+        lower.contains('gbp') ||
+        lower.contains('clubcard') ||
+        lower.contains('nectar');
+    if (hasUkMarkers) return 'UK';
+
+    final bool hasEuMarkers = lower.contains('€') ||
+        lower.contains('eur') ||
+        lower.contains('totale') ||
+        lower.contains('mwst') ||
+        lower.contains('ust') ||
+        lower.contains('iva') ||
+        lower.contains('tva') ||
+        lower.contains('summe') ||
+        lower.contains('coperto') ||
+        lower.contains('servizio') ||
+        lower.contains('factura') ||
+        lower.contains('importe');
+    if (hasEuMarkers) return 'EU';
+
+    final String sampleFormatted = RegionService.instance.formatAmount(1.0);
+    if (sampleFormatted.contains('zł')) return 'PL';
+    if (sampleFormatted.contains('€')) return 'EU';
+    return 'UK';
   }
 
   List<String> _reconstructVisualRows(RecognizedText recognizedText) {
@@ -321,7 +210,7 @@ class ReceiptParserService {
       for (final List<_OrientedTextLine> row in groupedRows) {
         final _OrientedTextLine anchor = row.first;
         final double tolerance =
-            ((anchor.fontHeight + line.fontHeight) / 2) * 0.65;
+            ((anchor.fontHeight + line.fontHeight) / 2) * 0.45;
 
         if ((line.readingY - anchor.readingY).abs() <= tolerance) {
           row.add(line);
@@ -343,38 +232,6 @@ class ReceiptParserService {
     }
 
     return result;
-  }
-
-  String _cleanItemName(String raw) {
-    return raw
-        .replaceAll(RegExp(r'^[\-\*\•\.\s]+'), '')
-        .replaceAll(RegExp(r'[\-\*\•\.\s£\$€:]+$'), '')
-        .replaceAll(RegExp(r'\s{2,}'), ' ')
-        .trim();
-  }
-
-  String _normalizeOcrText(String text) {
-    return text
-        .toLowerCase()
-        .replaceAll('0', 'o')
-        .replaceAll('1', 'i')
-        .replaceAll('5', 's')
-        .replaceAll('8', 'b')
-        .replaceAll('ż', 'z')
-        .replaceAll('ź', 'z')
-        .replaceAll('ń', 'n')
-        .replaceAll(RegExp(r'[^a-z\s\-]'), ' ')
-        .replaceAll(RegExp(r'\s{2,}'), ' ')
-        .trim();
-  }
-
-  bool _matchesAnyKeyword(String text, List<String> keywords) {
-    for (final String keyword in keywords) {
-      if (text.contains(keyword)) {
-        return true;
-      }
-    }
-    return false;
   }
 
   void dispose() {

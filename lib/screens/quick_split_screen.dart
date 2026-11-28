@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,8 @@ import '../services/receipt_parser_service.dart';
 import 'live_bill_screen.dart';
 import 'saved_bills_screen.dart';
 import '../widgets/support_banner.dart';
+
+typedef StringSetSub = StreamSubscription<Set<String>>;
 
 class QuickSplitScreen extends StatefulWidget {
   final SavedQuickBill? initialBill;
@@ -39,7 +42,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   final LiveBillService _liveBillService = LiveBillService();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  final List<String> _people = ['You'];
+  final List<String> _people = [];
   final Set<String> _paidPeople = <String>{};
   final List<BillItem> _items = [];
 
@@ -50,6 +53,8 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
 
   String? _currentBillId;
   String? _currentBillTitle;
+  String? _liveSessionCode;
+  StringSetSub? _livePaidSub;
 
   double _tipPercent = 0.0;
   bool _useCustomTipAmount = false;
@@ -86,6 +91,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
 
   @override
   void dispose() {
+    _livePaidSub?.cancel();
     _parserService.dispose();
     super.dispose();
   }
@@ -100,12 +106,28 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
     return '£${amount.toStringAsFixed(2)}';
   }
 
+  void _subscribeToLivePaidPeople(String? code) {
+    _livePaidSub?.cancel();
+    _livePaidSub = null;
+    if (code == null || code.isEmpty) return;
+
+    _livePaidSub = _quickSplitService.watchLivePaidPeople(code).listen((livePaid) {
+      if (!mounted) return;
+      setState(() {
+        _paidPeople
+          ..clear()
+          ..addAll(livePaid);
+      });
+    });
+  }
+
   void _applySavedBill(SavedQuickBill bill) {
     _currentBillId = bill.id;
     _currentBillTitle = bill.title;
+    _liveSessionCode = bill.liveSessionCode;
     _people
       ..clear()
-      ..addAll(bill.people);
+      ..addAll(bill.people.where((p) => p != 'You'));
     _paidPeople
       ..clear()
       ..addAll(bill.paidPeople);
@@ -116,15 +138,20 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
     _useCustomTipAmount = bill.useCustomTipAmount;
     _customTipAmount = bill.customTipAmount;
     _hasUnsavedChanges = false;
+    _subscribeToLivePaidPeople(_liveSessionCode);
   }
 
   void _resetToNewBill() {
+    _livePaidSub?.cancel();
+    _livePaidSub = null;
     setState(() {
       _currentBillId = null;
       _currentBillTitle = null;
-      _people
-        ..clear()
-        ..add('You');
+      _liveSessionCode = null;
+      _people.clear();
+      if (_myName.isNotEmpty && _myName != 'Me') {
+        _people.add(_myName);
+      }
       _paidPeople.clear();
       _items.clear();
       _tipPercent = 0.0;
@@ -150,11 +177,21 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       if (!doc.exists || !mounted) return;
 
       final data = doc.data() as Map<String, dynamic>;
+      final loadedName =
+          (data['displayName'] ?? data['name'] ?? 'Me').toString().trim();
+
       setState(() {
-        _myName = (data['displayName'] ?? data['name'] ?? 'Me').toString().trim();
+        _myName = loadedName.isNotEmpty ? loadedName : 'Me';
         _mySortCode = (data['sortCode'] ?? '').toString().trim();
         _myAccountNumber = (data['accountNumber'] ?? '').toString().trim();
         _myPaymentLink = (data['paymentLink'] ?? '').toString().trim();
+
+        if (_currentBillId == null &&
+            _people.isEmpty &&
+            _myName.isNotEmpty &&
+            _myName != 'Me') {
+          _people.add(_myName);
+        }
       });
     } catch (e) {
       debugPrint('Error loading user payment details: $e');
@@ -228,6 +265,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       tipPercent: _tipPercent,
       useCustomTipAmount: _useCustomTipAmount,
       customTipAmount: _customTipAmount,
+      liveSessionCode: _liveSessionCode,
       createdAt: now,
       updatedAt: now,
     );
@@ -251,13 +289,21 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       final String hostName =
           _myName.isNotEmpty && _myName != 'Me' ? _myName : 'Host';
 
+      final List<String> cleanPeople =
+          _people.where((p) => p.isNotEmpty && p != 'You').toList();
+      if (!cleanPeople.contains(hostName)) {
+        cleanPeople.insert(0, hostName);
+      }
+
       final List<LiveBillItem> liveItems = _items
           .map(
             (item) => LiveBillItem(
               id: item.id,
               name: item.name,
               price: item.price,
-              assignedTo: List<String>.from(item.assignedTo),
+              assignedTo: item.assignedTo
+                  .where((p) => p != 'You')
+                  .toList(),
               receiptLabel: 'Receipt 1',
               paidBy: hostName,
             ),
@@ -270,7 +316,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         hostSortCode: _mySortCode,
         hostAccountNumber: _myAccountNumber,
         hostPaymentLink: _myPaymentLink,
-        people: List<String>.from(_people),
+        people: cleanPeople,
         items: liveItems,
         tipPercent: _tipPercent,
         useCustomTipAmount: _useCustomTipAmount,
@@ -297,7 +343,6 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       if (mounted) setState(() => _isStartingLive = false);
     }
   }
-
 
   Future<void> _showJoinLiveDialog() async {
     final TextEditingController codeController = TextEditingController();
@@ -584,7 +629,11 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
 
     if (_currentBillId != null) {
       try {
-        await _quickSplitService.updatePaidPeople(_currentBillId!, _paidPeople);
+        await _quickSplitService.updatePaidPeople(
+          _currentBillId!,
+          _paidPeople,
+          liveSessionCode: _liveSessionCode,
+        );
       } catch (e) {
         if (mounted) {
           setState(() {
@@ -706,6 +755,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         if (replaceExisting) {
           _currentBillId = null;
           _currentBillTitle = null;
+          _liveSessionCode = null;
+          _livePaidSub?.cancel();
+          _livePaidSub = null;
           _paidPeople.clear();
           _items.clear();
           _tipPercent = 0.0;
@@ -803,6 +855,36 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                   _scanReceipt(ImageSource.gallery);
                 },
               ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      size: 18,
+                      color: Color(0xFF64748B),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Tip: Always double-check scanned items against the receipt total — folds, glare, or faint print can occasionally misread a digit. Tap any item to edit.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color.fromARGB(255, 228, 40, 11),
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -866,7 +948,6 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   }
 
   void _removePerson(String name) {
-    if (name == 'You') return;
     setState(() {
       _people.remove(name);
       _paidPeople.remove(name);
@@ -1078,7 +1159,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          person == 'You' ? 'Your Share' : '$person owes You',
+          '$person\'s Share',
           textAlign: TextAlign.center,
           style: TextStyle(fontWeight: FontWeight.w900, color: _darkColor),
         ),
@@ -1160,118 +1241,116 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                   ],
                 ),
               ),
-              if (person != 'You') ...[
-                const SizedBox(height: 16),
-                if (_myPaymentLink.isNotEmpty) ...[
-                  SizedBox(
-                    width: 170,
-                    height: 170,
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.grey.shade300),
-                      ),
-                      child: QrImageView(
-                        data: _myPaymentLink,
-                        eyeStyle: QrEyeStyle(
-                          eyeShape: QrEyeShape.square,
-                          color: _darkColor,
-                        ),
-                        dataModuleStyle: QrDataModuleStyle(
-                          dataModuleShape: QrDataModuleShape.square,
-                          color: _darkColor,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                if (hasBankDetails)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
+              const SizedBox(height: 16),
+              if (_myPaymentLink.isNotEmpty) ...[
+                SizedBox(
+                  width: 170,
+                  height: 170,
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: _bgColor,
-                      borderRadius: BorderRadius.circular(12),
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: Colors.grey.shade300),
                     ),
-                    child: Column(
-                      children: [
-                        if (displaySortCode.isNotEmpty)
-                          Text(
-                            'Sort Code: $displaySortCode',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: _darkColor,
-                            ),
-                          ),
-                        if (_myAccountNumber.isNotEmpty)
-                          Text(
-                            'Account: $_myAccountNumber',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: _darkColor,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _primaryColor,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.share, color: Colors.white, size: 18),
-                    label: const Text(
-                      'Share Breakdown (WhatsApp / SMS)',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    onPressed: () {
-                      SharePlus.instance.share(
-                        ShareParams(text: shareMessage),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      side: BorderSide(color: _darkColor),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: Icon(Icons.copy, color: _darkColor, size: 18),
-                    label: Text(
-                      'Copy Text',
-                      style: TextStyle(
+                    child: QrImageView(
+                      data: _myPaymentLink,
+                      eyeStyle: QrEyeStyle(
+                        eyeShape: QrEyeShape.square,
                         color: _darkColor,
-                        fontWeight: FontWeight.bold,
+                      ),
+                      dataModuleStyle: QrDataModuleStyle(
+                        dataModuleShape: QrDataModuleShape.square,
+                        color: _darkColor,
                       ),
                     ),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: shareMessage));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Breakdown copied!')),
-                      );
-                    },
                   ),
                 ),
+                const SizedBox(height: 12),
               ],
+              if (hasBankDetails)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _bgColor,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: Column(
+                    children: [
+                      if (displaySortCode.isNotEmpty)
+                        Text(
+                          'Sort Code: $displaySortCode',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: _darkColor,
+                          ),
+                        ),
+                      if (_myAccountNumber.isNotEmpty)
+                        Text(
+                          'Account: $_myAccountNumber',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: _darkColor,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryColor,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.share, color: Colors.white, size: 18),
+                  label: const Text(
+                    'Share Breakdown (WhatsApp / SMS)',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  onPressed: () {
+                    SharePlus.instance.share(
+                      ShareParams(text: shareMessage),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    side: BorderSide(color: _darkColor),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: Icon(Icons.copy, color: _darkColor, size: 18),
+                  label: Text(
+                    'Copy Text',
+                    style: TextStyle(
+                      color: _darkColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: shareMessage));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Breakdown copied!')),
+                    );
+                  },
+                ),
+              ),
             ],
           ),
         ),
@@ -1401,7 +1480,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                 Text(
                                   _hasUnsavedChanges
                                       ? 'Unsaved edits — tap "Save Changes" below'
-                                      : 'Saved in history • Paid ticks sync automatically',
+                                      : (_liveSessionCode != null
+                                          ? 'Synced with Live Table • Paid ticks update live'
+                                          : 'Saved in history • Paid ticks sync automatically'),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: Color(0xFF475569),
@@ -1601,12 +1682,8 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                   ),
                                 ),
                                 backgroundColor: _bgColor,
-                                deleteIcon: person == 'You'
-                                    ? null
-                                    : const Icon(Icons.close, size: 16),
-                                onDeleted: person == 'You'
-                                    ? null
-                                    : () => _removePerson(person),
+                                deleteIcon: const Icon(Icons.close, size: 16),
+                                onDeleted: () => _removePerson(person),
                               );
                             }).toList(),
                           ),
@@ -1920,8 +1997,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                         const SizedBox(height: 10),
                         ..._people.map((person) {
                           final double total = _personGrandTotal(person);
-                          final bool isFriend = person != 'You';
-                          final bool canMarkPaid = isFriend && total > 0.005;
+                          final bool canMarkPaid = total > 0.005;
                           final bool isPaid =
                               canMarkPaid && _paidPeople.contains(person);
 
@@ -1946,11 +2022,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                     ? Colors.grey.shade200
                                     : _primaryColor.withValues(alpha: 0.12),
                                 child: Icon(
-                                  !isFriend
-                                      ? Icons.person
-                                      : (isPaid
-                                          ? Icons.check_circle
-                                          : Icons.qr_code_2),
+                                  isPaid
+                                      ? Icons.check_circle
+                                      : Icons.qr_code_2,
                                   color: isPaid ? Colors.grey : _primaryColor,
                                 ),
                               ),
@@ -1967,13 +2041,11 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                 ),
                               ),
                               subtitle: Text(
-                                !isFriend
-                                    ? 'Your share (tap for breakdown)'
-                                    : (total > 0
-                                        ? (isPaid
-                                            ? 'Paid • Tap for breakdown'
-                                            : 'Tap for QR & WhatsApp breakdown')
-                                        : 'Nothing assigned yet'),
+                                total > 0
+                                    ? (isPaid
+                                        ? 'Paid • Tap for breakdown'
+                                        : 'Tap for QR & WhatsApp breakdown')
+                                    : 'Nothing assigned yet',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: isPaid
