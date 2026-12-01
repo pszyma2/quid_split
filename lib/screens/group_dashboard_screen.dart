@@ -77,6 +77,29 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
     return '${clean.substring(0, 3)} ${clean.substring(3, 6)} ${clean.substring(6, 9)}';
   }
 
+  String _formatNrb(String nrb) {
+    final clean = nrb.replaceAll(RegExp(r'[^0-9]'), '');
+    if (clean.length != 26) return nrb;
+    return '${clean.substring(0, 2)} ${clean.substring(2, 6)} ${clean.substring(6, 10)} ${clean.substring(10, 14)} ${clean.substring(14, 18)} ${clean.substring(18, 22)} ${clean.substring(22, 26)}';
+  }
+
+  String _buildQrLink(String baseLink, double amount, String currencyCode) {
+    final cleanLink = baseLink.endsWith('/')
+        ? baseLink.substring(0, baseLink.length - 1)
+        : baseLink;
+    final lower = cleanLink.toLowerCase();
+    final formattedAmount = amount.toStringAsFixed(2);
+    final upperCurrency = currencyCode.toUpperCase();
+
+    if (lower.contains('monzo.me') && upperCurrency == 'GBP') {
+      return '$cleanLink/$formattedAmount';
+    }
+    if (lower.contains('paypal.me')) {
+      return '$cleanLink/$formattedAmount$upperCurrency';
+    }
+    return cleanLink;
+  }
+
   String _buildEpcQrPayload({
     required String iban,
     required String holderName,
@@ -642,6 +665,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
       final bool hasBlik = blikPhone.isNotEmpty;
       final bool hasPlAcc = plAccountNumber.isNotEmpty;
       final bool hasIban = iban.isNotEmpty;
+      final bool isEur = currencyCode.toUpperCase() == 'EUR';
 
       if (!hasUk && !hasBlik && !hasPlAcc && !hasIban && paymentLink.isEmpty) {
         if (mounted) {
@@ -656,19 +680,24 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
       final String displaySortCode = cleanSortCode.length >= 6
           ? '${cleanSortCode.substring(0, 2)}-${cleanSortCode.substring(2, 4)}-${cleanSortCode.substring(4, 6)}'
           : sortCode;
+      final String cleanPlAccountNumber =
+          plAccountNumber.replaceAll(RegExp(r'[^0-9]'), '');
+      final String resolvedPaymentLink = paymentLink.isNotEmpty
+          ? _buildQrLink(paymentLink, amount, currencyCode)
+          : '';
 
       final String formattedMoney = _formatAmount(amount, currencyCode);
 
       final StringBuffer shareBuf = StringBuffer();
       shareBuf.writeln(l10n.groupShareSettlementHeader(formattedMoney, realName));
-      if (paymentLink.isNotEmpty) {
-        shareBuf.writeln(l10n.groupSharePayOnline(paymentLink));
+      if (resolvedPaymentLink.isNotEmpty) {
+        shareBuf.writeln(l10n.groupSharePayOnline(resolvedPaymentLink));
       }
       if (hasBlik) {
         shareBuf.writeln(l10n.groupShareBlik(_formatBlikPhone(blikPhone)));
       }
       if (hasPlAcc) {
-        shareBuf.writeln(l10n.groupShareNrb(plAccountNumber));
+        shareBuf.writeln(l10n.groupShareNrb(_formatNrb(plAccountNumber)));
       }
       if (hasIban) {
         if (ibanName.isNotEmpty) shareBuf.writeln(l10n.groupShareRecipient(ibanName));
@@ -703,7 +732,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (paymentLink.isNotEmpty) ...[
+                  if (resolvedPaymentLink.isNotEmpty) ...[
                     SizedBox(
                       width: 180,
                       height: 180,
@@ -715,7 +744,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                           border: Border.all(color: Colors.grey.shade300),
                         ),
                         child: QrImageView(
-                          data: paymentLink,
+                          data: resolvedPaymentLink,
                           eyeStyle: const QrEyeStyle(
                             eyeShape: QrEyeShape.square,
                             color: Color(0xFF0F172A),
@@ -820,7 +849,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  plAccountNumber,
+                                  _formatNrb(plAccountNumber),
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w900,
@@ -833,7 +862,13 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                           IconButton(
                             icon: const Icon(Icons.copy, size: 20, color: Color(0xFF64748B)),
                             onPressed: () {
-                              Clipboard.setData(ClipboardData(text: plAccountNumber));
+                              Clipboard.setData(
+                                ClipboardData(
+                                  text: cleanPlAccountNumber.isNotEmpty
+                                      ? cleanPlAccountNumber
+                                      : plAccountNumber,
+                                ),
+                              );
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text(l10n.groupNrbCopied)),
                               );
@@ -855,7 +890,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
                       ),
                       child: Column(
                         children: [
-                          if (paymentLink.isEmpty) ...[
+                          if (paymentLink.isEmpty && isEur) ...[
                             Text(
                               l10n.groupSepaEpcQrCode,
                               style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),

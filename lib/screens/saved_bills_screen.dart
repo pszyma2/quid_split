@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
 import '../models/quick_split_bill.dart';
 import '../services/quick_split_service.dart';
+import '../services/region_service.dart';
 
 class SavedBillsScreen extends StatefulWidget {
   final String? activeBillId;
@@ -20,9 +21,32 @@ class SavedBillsScreen extends StatefulWidget {
 
 class _SavedBillsScreenState extends State<SavedBillsScreen> {
   final QuickSplitService _quickSplitService = QuickSplitService();
+  final RegionService _regionService = RegionService.instance;
   final Color _primaryColor = const Color.fromARGB(255, 25, 113, 6);
   final Color _darkColor = const Color(0xFF0F172A);
   final Color _bgColor = const Color(0xFFF8FAFC);
+
+  @override
+  void initState() {
+    super.initState();
+    _regionService.addListener(_onRegionChanged);
+  }
+
+  @override
+  void dispose() {
+    _regionService.removeListener(_onRegionChanged);
+    super.dispose();
+  }
+
+  void _onRegionChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  String _formatMoney(double amount) {
+    return _regionService.formatAmount(amount);
+  }
 
   String _formatDate(DateTime dt, String locale) {
     return DateFormat('dd MMM yyyy, HH:mm', locale).format(dt);
@@ -132,7 +156,7 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
         l10n.historyPartialPaid(
           paidCount,
           totalDebtors,
-          '£${bill.remainingUnpaidAmount.toStringAsFixed(2)}',
+          _formatMoney(bill.remainingUnpaidAmount),
         ),
         style: TextStyle(
           fontSize: 12,
@@ -293,7 +317,7 @@ class _SavedBillsScreenState extends State<SavedBillsScreen> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              '£${bill.grandTotal.toStringAsFixed(2)}',
+                              _formatMoney(bill.grandTotal),
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w900,

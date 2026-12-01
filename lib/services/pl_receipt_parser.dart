@@ -69,17 +69,17 @@ class PlReceiptParser {
     double? detectedServiceCharge;
 
     final RegExp priceAtEndRegex = RegExp(
-      r'([-−–—])?\s*(?:PLN|zł|zl)?\s*([-−–—])?\s*(\d{1,3}(?:[\s.]\d{3})+|\d+)[,.]\s*(\d{2})\d?\s*([-−–—])?\s*(?:PLN|zł|zl)?\s*[A-Za-z\*]?$',
+      r'(?:^|\s)([-−–—])?\s*(?:PLN|zł|zl)?\s*([-−–—])?\s*(\d{1,3}(?:[\s.]\d{3})+|\d+)[,.]\s*(\d{2})\d?\s*([-−–—])?\s*(?:PLN|zł|zl)?\s*[A-Za-z\*]?$',
       caseSensitive: false,
     );
 
     final RegExp qtyUnitTailRegex = RegExp(
-      r'\s+\d+(?:[,.]\d+)?\.?\s*(?:szt\.?|kg|g|l|ml|op\.?)?\s*(?:[xX\*×]\s*)?\d{1,3}(?:[\s.]\d{3})*[,.]\d{2}\s*$',
+      r'\s*\d+(?:[,.]\d+)?\s*(?:szt\.?|kg|g|l|ml|op\.?)?\s*(?:[xX\*×]\s*\d{1,3}(?:[\s.]\d{3})*(?:[,.]\s*\d{1,2})?)?\s*$',
       caseSensitive: false,
     );
 
     final RegExp pureQtyUnitRegex = RegExp(
-      r'^\d+(?:[,.]\d+)?\s*(?:szt\.?|kg|g|l|ml|op\.?)?\s*[xX\*×]\s*\d+(?:[,.]\d+)?$',
+      r'^\d+(?:[,.]\d+)?\s*(?:szt\.?|kg|g|l|ml|op\.?)?\s*[xX\*×]\s*\d+(?:[,.]\s*\d+)?$',
       caseSensitive: false,
     );
 
@@ -123,7 +123,7 @@ class PlReceiptParser {
       final double? parsedMagnitude =
           double.tryParse('$integerPart.$decimalPart');
 
-      if (parsedMagnitude == null || parsedMagnitude == 0) {
+      if (parsedMagnitude == null || parsedMagnitude <= 0) {
         pendingItemName = null;
         continue;
       }
@@ -133,7 +133,7 @@ class PlReceiptParser {
           match.group(5) != null;
 
       String beforePrice = row.substring(0, match.start).trim();
-      beforePrice = beforePrice.replaceFirst(qtyUnitTailRegex, '').trim();
+      beforePrice = beforePrice.replaceAll(qtyUnitTailRegex, '').trim();
       String itemName = _cleanItemName(beforePrice);
 
       if (itemName.isEmpty && pendingItemName != null) {
@@ -181,7 +181,9 @@ class PlReceiptParser {
   String _cleanItemName(String raw) {
     return raw
         .replaceAll(RegExp(r'^[\-\*\•\.\s]+'), '')
-        .replaceAll(RegExp(r'[\-\*\•\.\s:]+$'), '')
+        .replaceAll(RegExp(r'\b\d+(?:[,.]\d+)?\s*szt\.?\b', caseSensitive: false), '')
+        .replaceAll(RegExp(r'[xX\*×]\s*\d+(?:[,.]\s*\d*)?$', caseSensitive: false), '')
+        .replaceAll(RegExp(r'[\-\*\•\.\s:,]+$'), '')
         .replaceAll(RegExp(r'\s{2,}'), ' ')
         .trim();
   }

@@ -47,10 +47,12 @@ class UkReceiptParser {
     'auth code',
     'merchant',
     'receipt',
-    'table',
-    'guest',
+    'table no',
+    'guests',
+    'guest count',
+    'guest check',
     'server',
-    'order',
+    'order no',
     'check',
     'net',
     'gross',
@@ -77,7 +79,7 @@ class UkReceiptParser {
     String? pendingItemName;
 
     final RegExp priceAtEndRegex = RegExp(
-      r'([-−–—])?\s*\(?\s*(?:£|\$|GBP)?\s*([-−–—])?\s*(\d+[.,]\d{2})\s*\)?\s*([-−–—]|CR|cr)?\s*[A-Za-z\*]?$',
+      r'(?:^|\s)([-−–—])?\s*\(?\s*(?:£|\$|GBP)?\s*([-−–—])?\s*(\d+[.,]\d{2})\s*\)?\s*([-−–—]|CR|cr)?\s*[A-Za-z\*]?$',
     );
 
     for (final String rawRow in reconstructedRows) {
@@ -198,7 +200,8 @@ class UkReceiptParser {
 
   bool _matchesAnyKeyword(String text, List<String> keywords) {
     for (final String keyword in keywords) {
-      if (text.contains(keyword)) {
+      final RegExp pattern = RegExp(r'\b' + RegExp.escape(keyword) + r'\b');
+      if (pattern.hasMatch(text)) {
         return true;
       }
     }

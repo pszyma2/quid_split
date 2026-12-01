@@ -248,7 +248,7 @@
   "liveShareItemsBreakdown": "Rozbicie pozycji dla {name}:",
   "liveShareTipShare": "- Udział w napiwku / serwisie: {amount}",
   "liveSharePaidOutOfPocket": "- Zapłacono z własnej kieszeni: {amount}",
-  "liveShareWhoOwesWhom": "Kto komu ile wisi:",
+  "liveShareWhoOwesWhom": "Kto komu ile winny:",
   "liveSharePaidVsShare": "Zapłacono vs. Udział:",
   "liveSharePersonPaidVsShare": "- {person}: Zapłacono {paid} | Udział {share}",
   "liveSharePayHostOnline": "Zapłać dla {hostName} online: {link}",

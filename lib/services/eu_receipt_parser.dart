@@ -54,15 +54,13 @@ class EuReceiptParser {
 
   static const List<String> _ignoredKeywords = [
     'gratis',
-    'inv.',
+    'inv',
     'invitacion',
     'omaggio',
     'kostenlos',
-    'free',
     'mesa',
     'tavolo',
     'tisch',
-    'table',
     'camarero',
     'kellner',
     'operatore',
@@ -72,7 +70,7 @@ class EuReceiptParser {
     'quittung',
     'nif',
     'cif',
-    'p.iva',
+    'p iva',
     'ust-id',
     'visa',
     'mastercard',
@@ -86,17 +84,17 @@ class EuReceiptParser {
     double? detectedServiceCharge;
 
     final RegExp priceAtEndRegex = RegExp(
-      r'([-−–—])?\s*(?:PLN|zł|zl)?\s*([-−–—])?\s*(\d{1,3}(?:[\s.]\d{3})+|\d+)[,.]\s*(\d{2})\d?\s*([-−–—])?\s*(?:PLN|zł|zl)?\s*[A-Za-z\*]?$',
+      r'(?:^|\s)([-−–—])?\s*(?:€|EUR)?\s*([-−–—])?\s*(\d{1,3}(?:[\s.]\d{3})+|\d+)[,.]\s*(\d{2})\d?\s*([-−–—])?\s*(?:€|EUR)?\s*[A-Za-z\*]?$',
       caseSensitive: false,
     );
 
     final RegExp multiplierOnlyRegex = RegExp(
-      r'^\d+(?:[,.]\d+)?\s*[xX\*×]\s*\d+(?:[,.]\d+)?(?:\s*€)?$',
+      r'^\d+(?:[,.]\d+)?\s*(?:stk\.?|pz\.?|ud\.?|kg|g|l|ml)?\s*[xX\*×]\s*\d+(?:[,.]\d+)?(?:\s*(?:€|EUR))?$',
       caseSensitive: false,
     );
 
     final RegExp qtyUnitTailRegex = RegExp(
-      r'\s+\d+(?:[,.]\d+)?\s*[xX\*×]\s*\d{1,3}(?:[\s.]\d{3})*[,.]\d{2}\s*$',
+      r'\s+\d+(?:[,.]\d+)?\s*(?:stk\.?|pz\.?|ud\.?|kg|g|l|ml)?\s*[xX\*×]\s*\d{1,3}(?:[\s.]\d{3})*[,.]\d{2}\s*(?:€|EUR)?\s*$',
       caseSensitive: false,
     );
 
@@ -138,7 +136,7 @@ class EuReceiptParser {
       final double? parsedMagnitude =
           double.tryParse('$integerPart.$decimalPart');
 
-      if (parsedMagnitude == null || parsedMagnitude == 0) {
+      if (parsedMagnitude == null || parsedMagnitude <= 0) {
         pendingItemName = null;
         continue;
       }
@@ -218,15 +216,25 @@ class EuReceiptParser {
         .replaceAll('ì', 'i')
         .replaceAll('ò', 'o')
         .replaceAll('ù', 'u')
+        .replaceAll('â', 'a')
+        .replaceAll('ê', 'e')
+        .replaceAll('î', 'i')
+        .replaceAll('ô', 'o')
+        .replaceAll('û', 'u')
+        .replaceAll('ë', 'e')
+        .replaceAll('ï', 'i')
         .replaceAll('ç', 'c')
-        .replaceAll(RegExp(r'[^a-z\s\-\.]'), ' ')
+        .replaceAll('œ', 'oe')
+        .replaceAll('æ', 'ae')
+        .replaceAll(RegExp(r'[^a-z\s\-]'), ' ')
         .replaceAll(RegExp(r'\s{2,}'), ' ')
         .trim();
   }
 
   bool _matchesAnyKeyword(String text, List<String> keywords) {
     for (final String keyword in keywords) {
-      if (text.contains(keyword)) {
+      final RegExp pattern = RegExp(r'\b' + RegExp.escape(keyword) + r'\b');
+      if (pattern.hasMatch(text)) {
         return true;
       }
     }

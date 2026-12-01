@@ -328,6 +328,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
     final bool hasBlik = session.hostBlikPhone.isNotEmpty;
     final bool hasPlAcc = session.hostPlAccountNumber.isNotEmpty;
     final bool hasIban = session.hostIban.isNotEmpty;
+    final bool isEur = session.currencyCode.toUpperCase() == 'EUR';
 
     if (!hasUkBank && !hasBlik && !hasPlAcc && !hasIban) {
       return const SizedBox.shrink();
@@ -458,7 +459,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
             ),
             child: Column(
               children: [
-                if (session.hostPaymentLink.isEmpty) ...[
+                if (session.hostPaymentLink.isEmpty && isEur) ...[
                   Text(
                     l10n.liveSepaBankTransferQr,
                     style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
@@ -1501,7 +1502,7 @@ class _LiveBillScreenState extends State<LiveBillScreen> {
                             ),
                           ),
                           Text(
-                            '-${_formatAmount(session, paidOutOfPocket)}',
+                            _formatAmount(session, -paidOutOfPocket),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,

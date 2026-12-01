@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
 import '../models/quick_split_bill.dart';
 import '../services/quick_split_service.dart';
+import '../services/region_service.dart';
 import 'quick_split_screen.dart';
 import 'group_dashboard_screen.dart';
 
@@ -21,6 +22,7 @@ class _UnifiedHistoryEntry {
   final String title;
   final String subtitle;
   final double amount;
+  final String? currencyCode;
   final DateTime timestamp;
   final String statusText;
   final bool isSettled;
@@ -35,6 +37,7 @@ class _UnifiedHistoryEntry {
     required this.title,
     required this.subtitle,
     required this.amount,
+    this.currencyCode,
     required this.timestamp,
     required this.statusText,
     required this.isSettled,
@@ -55,6 +58,7 @@ class AllHistoryScreen extends StatefulWidget {
 class _AllHistoryScreenState extends State<AllHistoryScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final QuickSplitService _quickSplitService = QuickSplitService();
+  final RegionService _regionService = RegionService.instance;
 
   final Color _primaryColor = const Color(0xFF10B981);
   final Color _amberColor = const Color(0xFFF59E0B);
@@ -63,6 +67,34 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
   final Color _bgColor = const Color(0xFFF8FAFC);
 
   _HistoryFilter _selectedFilter = _HistoryFilter.all;
+
+  @override
+  void initState() {
+    super.initState();
+    _regionService.addListener(_onRegionChanged);
+  }
+
+  @override
+  void dispose() {
+    _regionService.removeListener(_onRegionChanged);
+    super.dispose();
+  }
+
+  void _onRegionChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  String _formatMoney(double amount, {String? currencyCode}) {
+    if (currencyCode != null && currencyCode.isNotEmpty) {
+      return _regionService.formatAmount(
+        amount,
+        currencyCodeOverride: currencyCode,
+      );
+    }
+    return _regionService.formatAmount(amount);
+  }
 
   String get _currentUid => FirebaseAuth.instance.currentUser?.uid ?? '';
 
@@ -101,7 +133,7 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
         status = l10n.historyPartialPaid(
           paidCount,
           totalDebtors,
-          '£${bill.remainingUnpaidAmount.toStringAsFixed(2)}',
+          _formatMoney(bill.remainingUnpaidAmount),
         );
         settled = false;
       }
@@ -130,6 +162,8 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
       final String name =
           (data['name'] ?? l10n.historyDefaultGroupTrip).toString();
       final String statusVal = (data['status'] ?? 'open').toString();
+      final String currencyCode =
+          (data['currencyCode'] ?? 'GBP').toString().toUpperCase();
       final bool isClosed = statusVal == 'closed';
       final DateTime created = _parseDate(data['createdAt']);
 
@@ -166,6 +200,7 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
             _formatDate(created, locale),
           ),
           amount: groupTotal,
+          currencyCode: currencyCode,
           timestamp: created,
           statusText: statusLabel,
           isSettled: isFullySettledAndClosed,
@@ -179,6 +214,10 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
       final raw = doc.data();
       final Map data = raw is Map ? raw : {};
       final double amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
+      final String currencyCode =
+          (data['currency'] ?? _regionService.currencyCode)
+              .toString()
+              .toUpperCase();
       final String provider = (data['provider'] ?? '').toString().trim();
       final DateTime created = _parseDate(data['createdAt']);
 
@@ -195,6 +234,7 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
             _formatDate(created, locale),
           ),
           amount: amount,
+          currencyCode: currencyCode,
           timestamp: created,
           statusText: l10n.historyQrGenerated,
           isSettled: true,
@@ -586,7 +626,10 @@ class _AllHistoryScreenState extends State<AllHistoryScreen> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
-                                            '£${entry.amount.toStringAsFixed(2)}',
+                                            _formatMoney(
+                                              entry.amount,
+                                              currencyCode: entry.currencyCode,
+                                            ),
                                             style: TextStyle(
                                               fontSize: 16,
                                               fontWeight: FontWeight.w900,

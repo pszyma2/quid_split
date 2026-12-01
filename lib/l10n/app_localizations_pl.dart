@@ -924,7 +924,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get liveShareWhoOwesWhom => 'Kto komu ile wisi:';
+  String get liveShareWhoOwesWhom => 'Kto komu ile winny:';
 
   @override
   String get liveSharePaidVsShare => 'Zapłacono vs. Udział:';

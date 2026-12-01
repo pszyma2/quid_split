@@ -28,15 +28,18 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
   bool _initialized = false;
   bool _isInitialLoading = true;
   bool _isLoading = false;
+  bool _hasGeneratedResult = false;
   String? _errorMessage;
   String? _generatedQrPayload;
   String? _generatedAmountText;
+  double? _generatedAmountValue;
   String? _generatedCurrencyCode;
   bool _isEpcQr = false;
 
   String _savedPaymentLink = '';
   String _savedProvider = '';
   String _savedBlikPhone = '';
+  String _savedPlAccountNumber = '';
   String _savedIban = '';
   String _savedIbanName = '';
   String _savedDisplayName = '';
@@ -89,6 +92,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
         final link = (data['paymentLink'] ?? '').toString().trim();
         final provider = (data['paymentProvider'] ?? '').toString().trim();
         final blik = (data['blikPhone'] ?? '').toString().trim();
+        final plAcc = (data['plAccountNumber'] ?? '').toString().trim();
         final iban = (data['iban'] ?? '').toString().trim();
         final ibanName = (data['ibanName'] ?? '').toString().trim();
         final displayName = (data['displayName'] ?? '').toString().trim();
@@ -98,6 +102,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
             _savedPaymentLink = link;
             _savedProvider = provider;
             _savedBlikPhone = blik;
+            _savedPlAccountNumber = plAcc;
             _savedIban = iban;
             _savedIbanName = ibanName;
             _savedDisplayName = displayName;
@@ -123,15 +128,24 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     return '${clean.substring(0, 3)} ${clean.substring(3, 6)} ${clean.substring(6, 9)}';
   }
 
-  String _buildQrLink(String baseLink, double amount) {
+  String _formatNrb(String nrb) {
+    final clean = nrb.replaceAll(RegExp(r'[^0-9]'), '');
+    if (clean.length != 26) return nrb;
+    return '${clean.substring(0, 2)} ${clean.substring(2, 6)} ${clean.substring(6, 10)} ${clean.substring(10, 14)} ${clean.substring(14, 18)} ${clean.substring(18, 22)} ${clean.substring(22, 26)}';
+  }
+
+  String _buildQrLink(String baseLink, double amount, String currencyCode) {
     final cleanLink = baseLink.endsWith('/')
         ? baseLink.substring(0, baseLink.length - 1)
         : baseLink;
     final lower = cleanLink.toLowerCase();
     final formattedAmount = amount.toStringAsFixed(2);
 
-    if (lower.contains('monzo.me') || lower.contains('paypal.me')) {
+    if (lower.contains('monzo.me')) {
       return '$cleanLink/$formattedAmount';
+    }
+    if (lower.contains('paypal.me')) {
+      return '$cleanLink/$formattedAmount${currencyCode.toUpperCase()}';
     }
     return cleanLink;
   }
@@ -156,14 +170,26 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     ].join('\n');
   }
 
+  void _copyFormattedAmount(AppLocalizations l10n) {
+    final cleanAmt = _generatedAmountValue != null
+        ? _generatedAmountValue!.toStringAsFixed(2).replaceAll('.', ',')
+        : (_generatedAmountText ?? '');
+    Clipboard.setData(ClipboardData(text: cleanAmt));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.transferAmountCopied)),
+    );
+  }
+
   Future<void> _validateAndGenerate() async {
     final l10n = AppLocalizations.of(context)!;
 
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _hasGeneratedResult = false;
       _generatedQrPayload = null;
       _generatedAmountText = null;
+      _generatedAmountValue = null;
       _generatedCurrencyCode = null;
       _isEpcQr = false;
     });
@@ -180,9 +206,15 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     final region = RegionService.instance.region;
     final currencyCode = RegionService.instance.currencyCode;
     final bool useEpcForEu = region == AppRegion.eu && _savedIban.isNotEmpty;
-    final bool hasBlikForPl = region == AppRegion.pl && _savedBlikPhone.isNotEmpty;
+    final bool hasBlikForPl =
+        region == AppRegion.pl && _savedBlikPhone.isNotEmpty;
+    final bool hasNrbForPl =
+        region == AppRegion.pl && _savedPlAccountNumber.isNotEmpty;
 
-    if (_savedPaymentLink.isEmpty && !useEpcForEu && !hasBlikForPl) {
+    if (_savedPaymentLink.isEmpty &&
+        !useEpcForEu &&
+        !hasBlikForPl &&
+        !hasNrbForPl) {
       setState(() {
         _errorMessage = l10n.transferNoPaymentDetails;
         _isLoading = false;
@@ -209,22 +241,32 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     }
 
     try {
-      final String payload;
+      final String? qrPayload;
+      final String historyLink;
       final bool isEpc;
       final String providerLabel;
 
       if (useEpcForEu && _savedPaymentLink.isEmpty) {
-        payload = _buildEpcQrPayload(amount);
+        qrPayload = _buildEpcQrPayload(amount);
+        historyLink = qrPayload;
         isEpc = true;
         providerLabel = 'SEPA EPC QR';
       } else if (_savedPaymentLink.isNotEmpty) {
-        payload = _buildQrLink(_savedPaymentLink, amount);
+        qrPayload = _buildQrLink(_savedPaymentLink, amount, currencyCode);
+        historyLink = qrPayload;
         isEpc = false;
-        providerLabel = _savedProvider.isNotEmpty ? _savedProvider : 'Payment Link';
-      } else {
-        payload = 'BLIK:${_savedBlikPhone.replaceAll(RegExp(r'[^0-9]'), '')}:$amount';
+        providerLabel =
+            _savedProvider.isNotEmpty ? _savedProvider : 'Payment Link';
+      } else if (hasBlikForPl) {
+        qrPayload = null;
+        historyLink = _savedBlikPhone;
         isEpc = false;
         providerLabel = 'BLIK';
+      } else {
+        qrPayload = null;
+        historyLink = _savedPlAccountNumber;
+        isEpc = false;
+        providerLabel = 'NRB';
       }
 
       await _firestore
@@ -235,12 +277,15 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
         'amount': amount,
         'currency': currencyCode,
         'provider': providerLabel,
-        'link': payload,
+        'link': historyLink,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
+      if (!mounted) return;
       setState(() {
-        _generatedQrPayload = payload;
+        _hasGeneratedResult = true;
+        _generatedQrPayload = qrPayload;
+        _generatedAmountValue = amount;
         _generatedAmountText = RegionService.instance.formatAmount(
           amount,
           currencyCodeOverride: currencyCode,
@@ -250,6 +295,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = l10n.transferDbError(e.toString());
         _isLoading = false;
@@ -270,6 +316,8 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
     final region = RegionService.instance.region;
     final symbol = RegionService.instance.currencySymbol;
     final hasBlik = region == AppRegion.pl && _savedBlikPhone.isNotEmpty;
+    final hasPlAcc =
+        region == AppRegion.pl && _savedPlAccountNumber.isNotEmpty;
 
     String activeLabel = l10n.transferNoDetailsSet;
     if (_savedPaymentLink.isNotEmpty) {
@@ -280,6 +328,8 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
       activeLabel = l10n.transferActiveSepaIban;
     } else if (hasBlik) {
       activeLabel = l10n.transferActiveBlik(_formatBlikPhone(_savedBlikPhone));
+    } else if (hasPlAcc) {
+      activeLabel = l10n.bankNrbLabel;
     }
 
     return Scaffold(
@@ -391,7 +441,7 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    if (_generatedQrPayload == null) ...[
+                    if (!_hasGeneratedResult) ...[
                       TextField(
                         controller: _amountController,
                         keyboardType: const TextInputType.numberWithOptions(
@@ -490,18 +540,20 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                         ),
                         child: Column(
                           children: [
-                            Text(
-                              _isEpcQr
-                                  ? l10n.transferScanSepaQr
-                                  : l10n.transferScanCamera,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF64748B),
+                            if (_generatedQrPayload != null) ...[
+                              Text(
+                                _isEpcQr
+                                    ? l10n.transferScanSepaQr
+                                    : l10n.transferScanCamera,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF64748B),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
+                              const SizedBox(height: 8),
+                            ],
                             Text(
                               _generatedAmountText ?? '',
                               style: const TextStyle(
@@ -510,21 +562,23 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                                 color: Color(0xFF0F172A),
                               ),
                             ),
-                            const SizedBox(height: 20),
-                            QrImageView(
-                              data: _generatedQrPayload!,
-                              version: QrVersions.auto,
-                              size: 240.0,
-                              backgroundColor: Colors.white,
-                              eyeStyle: const QrEyeStyle(
-                                eyeShape: QrEyeShape.square,
-                                color: Color(0xFF0F172A),
+                            if (_generatedQrPayload != null) ...[
+                              const SizedBox(height: 20),
+                              QrImageView(
+                                data: _generatedQrPayload!,
+                                version: QrVersions.auto,
+                                size: 240.0,
+                                backgroundColor: Colors.white,
+                                eyeStyle: const QrEyeStyle(
+                                  eyeShape: QrEyeShape.square,
+                                  color: Color(0xFF0F172A),
+                                ),
+                                dataModuleStyle: const QrDataModuleStyle(
+                                  dataModuleShape: QrDataModuleShape.square,
+                                  color: Color(0xFF0F172A),
+                                ),
                               ),
-                              dataModuleStyle: const QrDataModuleStyle(
-                                dataModuleShape: QrDataModuleShape.square,
-                                color: Color(0xFF0F172A),
-                              ),
-                            ),
+                            ],
                             if (hasBlik) ...[
                               const SizedBox(height: 20),
                               Container(
@@ -578,32 +632,79 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                                           label: Text(l10n.transferCopyPhone),
                                         ),
                                         OutlinedButton.icon(
+                                          onPressed: () =>
+                                              _copyFormattedAmount(l10n),
+                                          icon: const Icon(Icons.copy, size: 15),
+                                          label: Text(l10n.transferCopyAmount),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            if (hasPlAcc) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: Colors.grey.shade300),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      l10n.bankSummaryNrb,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      _formatNrb(_savedPlAccountNumber),
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      alignment: WrapAlignment.center,
+                                      children: [
+                                        OutlinedButton.icon(
                                           onPressed: () {
-                                            final parsed = double.tryParse(
-                                              _amountController.text
-                                                  .trim()
-                                                  .replaceAll(',', '.'),
-                                            );
-                                            final cleanAmt = parsed != null
-                                                ? parsed
-                                                    .toStringAsFixed(2)
-                                                    .replaceAll('.', ',')
-                                                : (_generatedAmountText ?? '');
                                             Clipboard.setData(
-                                              ClipboardData(text: cleanAmt),
+                                              ClipboardData(
+                                                text: _savedPlAccountNumber,
+                                              ),
                                             );
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
                                               SnackBar(
                                                 content: Text(
-                                                  l10n.transferAmountCopied,
+                                                  '${l10n.bankNrbLabel} ✓',
                                                 ),
                                               ),
                                             );
                                           },
                                           icon: const Icon(Icons.copy, size: 15),
-                                          label: Text(l10n.transferCopyAmount),
+                                          label: Text(l10n.liveCopyText),
                                         ),
+                                        if (!hasBlik)
+                                          OutlinedButton.icon(
+                                            onPressed: () =>
+                                                _copyFormattedAmount(l10n),
+                                            icon: const Icon(Icons.copy, size: 15),
+                                            label: Text(l10n.transferCopyAmount),
+                                          ),
                                       ],
                                     ),
                                   ],
@@ -637,8 +738,10 @@ class _FriendTransferScreenState extends State<FriendTransferScreen> {
                       OutlinedButton(
                         onPressed: () {
                           setState(() {
+                            _hasGeneratedResult = false;
                             _generatedQrPayload = null;
                             _generatedAmountText = null;
+                            _generatedAmountValue = null;
                             _generatedCurrencyCode = null;
                             _isEpcQr = false;
                             _amountController.clear();

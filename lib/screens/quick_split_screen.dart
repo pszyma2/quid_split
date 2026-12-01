@@ -15,6 +15,7 @@ import '../models/quick_split_bill.dart';
 import '../services/live_bill_service.dart';
 import '../services/quick_split_service.dart';
 import '../services/receipt_parser_service.dart';
+import '../services/region_service.dart';
 import 'live_bill_screen.dart';
 import 'saved_bills_screen.dart';
 import '../widgets/support_banner.dart';
@@ -42,6 +43,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   final ReceiptParserService _parserService = ReceiptParserService();
   final QuickSplitService _quickSplitService = QuickSplitService();
   final LiveBillService _liveBillService = LiveBillService();
+  final RegionService _regionService = RegionService.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   final List<String> _people = [];
@@ -56,6 +58,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   String? _currentBillId;
   String? _currentBillTitle;
   String? _liveSessionCode;
+  String? _activeLiveCode;
+  String? _activeLiveTitle;
+  String? _activeLiveMyName;
   StringSetSub? _livePaidSub;
 
   double _tipPercent = 0.0;
@@ -65,32 +70,132 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   String _myName = 'Me';
   String _mySortCode = '';
   String _myAccountNumber = '';
+  String _myBlikPhone = '';
+  String _myPlAccountNumber = '';
+  String _myIban = '';
+  String _myIbanName = '';
   String _myPaymentLink = '';
 
   @override
   void initState() {
     super.initState();
-    _loadCurrentUserPaymentDetails();
+    _regionService.addListener(_onRegionChanged);
     if (widget.initialBill != null) {
       _applySavedBill(widget.initialBill!);
     }
+    _loadCurrentUserPaymentDetails();
   }
 
   @override
   void dispose() {
+    _regionService.removeListener(_onRegionChanged);
     _livePaidSub?.cancel();
     _parserService.dispose();
     super.dispose();
   }
 
-  String _formatPound(double amount) {
-    if (amount.abs() < 0.005) {
-      return '£0.00';
+  void _onRegionChanged() {
+    if (mounted) {
+      setState(() {});
     }
-    if (amount < 0) {
-      return '-£${amount.abs().toStringAsFixed(2)}';
+  }
+
+  String _formatMoney(double amount) {
+    return _regionService.formatAmount(amount);
+  }
+
+  IconData get _currencyIcon {
+    switch (_regionService.region) {
+      case AppRegion.pl:
+        return Icons.payments_outlined;
+      case AppRegion.eu:
+        return Icons.euro;
+      case AppRegion.uk:
+        return Icons.currency_pound;
     }
-    return '£${amount.toStringAsFixed(2)}';
+  }
+
+  String _formatBlikPhone(String phone) {
+    final clean = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    if (clean.length != 9) return phone;
+    return '${clean.substring(0, 3)} ${clean.substring(3, 6)} ${clean.substring(6, 9)}';
+  }
+
+  String _buildEpcQrPayload(double amount) {
+    final cleanIban = _myIban.replaceAll(RegExp(r'\s+'), '').toUpperCase();
+    final holder = _myIbanName.trim().isNotEmpty ? _myIbanName.trim() : _myName;
+    final amountLine = amount > 0 ? 'EUR${amount.toStringAsFixed(2)}' : '';
+    final String ref =
+        _currentBillTitle != null && _currentBillTitle!.isNotEmpty
+            ? 'QuidSplit $_currentBillTitle'
+            : 'QuidSplit';
+    return [
+      'BCD',
+      '002',
+      '1',
+      'SCT',
+      '',
+      holder,
+      cleanIban,
+      amountLine,
+      '',
+      '',
+      ref,
+    ].join('\n');
+  }
+
+  Future<void> _persistActiveLiveSession(String code, String myName) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return;
+    try {
+      await _firestore.collection('users').doc(uid).set(
+        {
+          'activeLiveSessionCode': code.trim().toUpperCase(),
+          'activeLiveMyName': myName.trim(),
+        },
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      debugPrint('Error persisting active live session: $e');
+    }
+  }
+
+  Future<void> _clearPersistedLiveSession() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return;
+    try {
+      await _firestore.collection('users').doc(uid).update({
+        'activeLiveSessionCode': FieldValue.delete(),
+        'activeLiveMyName': FieldValue.delete(),
+      });
+    } catch (e) {
+      debugPrint('Error clearing persisted live session: $e');
+    }
+  }
+
+  Future<void> _refreshActiveLiveSession(String code) async {
+    try {
+      final LiveBillSession? session =
+          await _liveBillService.watchSession(code).first;
+      if (!mounted) return;
+      if (session == null || session.isClosed) {
+        if (_activeLiveCode == code) {
+          setState(() {
+            _activeLiveCode = null;
+            _activeLiveTitle = null;
+            _activeLiveMyName = null;
+          });
+          await _clearPersistedLiveSession();
+        }
+      } else {
+        setState(() {
+          _activeLiveCode = session.code;
+          _activeLiveTitle = session.title;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error checking live session status: $e');
+    }
   }
 
   void _subscribeToLivePaidPeople(String? code) {
@@ -103,7 +208,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       setState(() {
         _paidPeople
           ..clear()
-          ..addAll(livePaid);
+          ..addAll(livePaid.where((p) => p != 'You'));
       });
     });
   }
@@ -117,10 +222,16 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       ..addAll(bill.people.where((p) => p != 'You'));
     _paidPeople
       ..clear()
-      ..addAll(bill.paidPeople);
+      ..addAll(bill.paidPeople.where((p) => p != 'You'));
     _items
       ..clear()
-      ..addAll(bill.items.map((item) => item.copy()));
+      ..addAll(
+        bill.items.map((item) {
+          final copied = item.copy();
+          copied.assignedTo.remove('You');
+          return copied;
+        }),
+      );
     _tipPercent = bill.tipPercent;
     _useCustomTipAmount = bill.useCustomTipAmount;
     _customTipAmount = bill.customTipAmount;
@@ -165,11 +276,19 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
       final data = doc.data() as Map<String, dynamic>;
       final loadedName =
           (data['displayName'] ?? data['name'] ?? 'Me').toString().trim();
+      final String savedLiveCode =
+          (data['activeLiveSessionCode'] ?? '').toString().trim().toUpperCase();
+      final String savedLiveName =
+          (data['activeLiveMyName'] ?? '').toString().trim();
 
       setState(() {
         _myName = loadedName.isNotEmpty ? loadedName : 'Me';
         _mySortCode = (data['sortCode'] ?? '').toString().trim();
         _myAccountNumber = (data['accountNumber'] ?? '').toString().trim();
+        _myBlikPhone = (data['blikPhone'] ?? '').toString().trim();
+        _myPlAccountNumber = (data['plAccountNumber'] ?? '').toString().trim();
+        _myIban = (data['iban'] ?? '').toString().trim();
+        _myIbanName = (data['ibanName'] ?? '').toString().trim();
         _myPaymentLink = (data['paymentLink'] ?? '').toString().trim();
 
         if (_currentBillId == null &&
@@ -179,6 +298,28 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
           _people.add(_myName);
         }
       });
+
+      if (savedLiveCode.isNotEmpty) {
+        final LiveBillSession? activeSession =
+            await _liveBillService.watchSession(savedLiveCode).first;
+        if (!mounted) return;
+
+        if (activeSession != null && !activeSession.isClosed) {
+          final String resolvedLiveName = savedLiveName.isNotEmpty
+              ? savedLiveName
+              : (_myName.isNotEmpty && _myName != 'Me'
+                  ? _myName
+                  : activeSession.hostName);
+
+          setState(() {
+            _activeLiveCode = activeSession.code;
+            _activeLiveTitle = activeSession.title;
+            _activeLiveMyName = resolvedLiveName;
+          });
+        } else {
+          await _clearPersistedLiveSession();
+        }
+      }
     } catch (e) {
       debugPrint('Error loading user payment details: $e');
     }
@@ -257,6 +398,34 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
     );
   }
 
+  Future<void> _openLiveSession(
+    String code, {
+    String? nameOverride,
+  }) async {
+    if (code.isEmpty || !mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    final String participantName =
+        (nameOverride != null && nameOverride.isNotEmpty)
+            ? nameOverride
+            : (_myName.isNotEmpty && _myName != 'Me'
+                ? _myName
+                : l10n.quickSplitDefaultHost);
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => LiveBillScreen(
+          sessionCode: code,
+          myName: participantName,
+        ),
+      ),
+    );
+
+    if (mounted) {
+      await _refreshActiveLiveSession(code);
+    }
+  }
+
   Future<void> _handleGoLive() async {
     final l10n = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context).languageCode;
@@ -304,6 +473,10 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         hostName: hostName,
         hostSortCode: _mySortCode,
         hostAccountNumber: _myAccountNumber,
+        hostBlikPhone: _myBlikPhone,
+        hostPlAccountNumber: _myPlAccountNumber,
+        hostIban: _myIban,
+        hostIbanName: _myIbanName,
         hostPaymentLink: _myPaymentLink,
         people: cleanPeople,
         items: liveItems,
@@ -312,16 +485,16 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         customTipAmount: _customTipAmount,
       );
 
+      await _persistActiveLiveSession(code, hostName);
+
       if (!mounted) return;
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => LiveBillScreen(
-            sessionCode: code,
-            myName: hostName,
-          ),
-        ),
-      );
+      setState(() {
+        _activeLiveCode = code;
+        _activeLiveTitle = enteredTitle;
+        _activeLiveMyName = hostName;
+      });
+
+      await _openLiveSession(code, nameOverride: hostName);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -337,7 +510,9 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
     final l10n = AppLocalizations.of(context)!;
     final TextEditingController codeController = TextEditingController();
     final TextEditingController nameController = TextEditingController(
-      text: _myName.isNotEmpty && _myName != 'Me' ? _myName : '',
+      text: (_activeLiveMyName != null && _activeLiveMyName!.isNotEmpty)
+          ? _activeLiveMyName!
+          : (_myName.isNotEmpty && _myName != 'Me' ? _myName : ''),
     );
     bool isJoining = false;
 
@@ -438,16 +613,17 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                           code: code,
                           personName: name,
                         );
+                        await _persistActiveLiveSession(session.code, name);
                         if (!mounted || !dialogContext.mounted) return;
+                        setState(() {
+                          _activeLiveCode = session.code;
+                          _activeLiveTitle = session.title;
+                          _activeLiveMyName = name;
+                        });
                         Navigator.pop(dialogContext);
-                        await Navigator.push(
-                          this.context,
-                          MaterialPageRoute(
-                            builder: (context) => LiveBillScreen(
-                              sessionCode: session.code,
-                              myName: name,
-                            ),
-                          ),
+                        await _openLiveSession(
+                          session.code,
+                          nameOverride: name,
                         );
                       } catch (e) {
                         setDialogState(() => isJoining = false);
@@ -515,7 +691,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         builder: (dialogContext) => _BillTitleDialog(
           titleText: l10n.quickSplitSaveBill,
           confirmLabel: l10n.commonSave,
-          initialTitle: _defaultBillTitle(l10n, locale),
+          initialTitle: _currentBillTitle ?? _defaultBillTitle(l10n, locale),
           primaryColor: _primaryColor,
         ),
       );
@@ -995,8 +1171,8 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                 signed: true,
               ),
               decoration: InputDecoration(
-                labelText: l10n.livePriceDiscountHint('£'),
-                prefixIcon: const Icon(Icons.currency_pound),
+                labelText: l10n.livePriceDiscountHint(_regionService.currencySymbol),
+                prefixIcon: Icon(_currencyIcon),
               ),
             ),
           ],
@@ -1071,8 +1247,8 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            labelText: l10n.transferAmountLabel('£'),
-            prefixIcon: const Icon(Icons.currency_pound),
+            labelText: l10n.transferAmountLabel(_regionService.currencySymbol),
+            prefixIcon: Icon(_currencyIcon),
           ),
         ),
         actions: [
@@ -1126,18 +1302,33 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         final String splitNote = item.assignedTo.length > 1
             ? l10n.quickSplitSplitWays(item.assignedTo.length)
             : '';
-        sb.writeln('- ${item.name}$splitNote: ${_formatPound(share)}');
+        sb.writeln('- ${item.name}$splitNote: ${_formatMoney(share)}');
       }
     }
     if (tip > 0) {
-      sb.writeln(l10n.quickSplitShareTipLine(_formatPound(tip)));
+      sb.writeln(l10n.quickSplitShareTipLine(_formatMoney(tip)));
     }
-    sb.writeln(l10n.quickSplitTotalToPay(_myName, _formatPound(grandTotal)));
+    sb.writeln(l10n.quickSplitTotalToPay(_myName, _formatMoney(grandTotal)));
 
     if (_myPaymentLink.isNotEmpty) {
       sb.writeln('\n${l10n.groupSharePayOnline(_myPaymentLink)}');
     }
-    if (_mySortCode.isNotEmpty || _myAccountNumber.isNotEmpty) {
+
+    if (_regionService.region == AppRegion.pl) {
+      if (_myBlikPhone.isNotEmpty) {
+        sb.writeln(l10n.groupShareBlik(_formatBlikPhone(_myBlikPhone)));
+      }
+      if (_myPlAccountNumber.isNotEmpty) {
+        sb.writeln(l10n.groupShareNrb(_myPlAccountNumber));
+      }
+    } else if (_regionService.region == AppRegion.eu) {
+      if (_myIban.isNotEmpty) {
+        if (_myIbanName.isNotEmpty) {
+          sb.writeln(l10n.groupShareRecipient(_myIbanName));
+        }
+        sb.writeln(l10n.groupShareIban(_myIban));
+      }
+    } else if (_mySortCode.isNotEmpty || _myAccountNumber.isNotEmpty) {
       final cleanSort = _mySortCode.replaceAll(RegExp(r'[^0-9]'), '');
       final displaySort = cleanSort.length >= 6
           ? '${cleanSort.substring(0, 2)}-${cleanSort.substring(2, 4)}-${cleanSort.substring(4, 6)}'
@@ -1151,19 +1342,236 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
     return sb.toString().trim();
   }
 
-  void _showPersonSettlementDialog(String person) {
-    final l10n = AppLocalizations.of(context)!;
-    final double amount = _personGrandTotal(person);
-    final String formattedAmount = _formatPound(amount);
-    final String shareMessage = _buildShareBreakdownForPerson(person, l10n);
+  Widget _buildRegionPaymentDetailsBox(
+    AppLocalizations l10n,
+    double amount,
+  ) {
+    final AppRegion region = _regionService.region;
+
+    if (region == AppRegion.pl) {
+      final bool hasBlik = _myBlikPhone.isNotEmpty;
+      final bool hasPlAcc = _myPlAccountNumber.isNotEmpty;
+      if (!hasBlik && !hasPlAcc) return const SizedBox.shrink();
+
+      return Column(
+        children: [
+          if (hasBlik) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _primaryColor.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _primaryColor.withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    l10n.transferBlikPhoneTitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: _primaryColor,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _formatBlikPhone(_myBlikPhone),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: _darkColor,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: _myBlikPhone));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(l10n.transferBlikCopied)),
+                          );
+                        },
+                        icon: const Icon(Icons.copy, size: 15),
+                        label: Text(l10n.transferCopyPhone),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _darkColor,
+                          side: BorderSide(color: _darkColor),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                        ),
+                      ),
+                      if (amount > 0)
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            final formatted = amount
+                                .toStringAsFixed(2)
+                                .replaceAll('.', ',');
+                            Clipboard.setData(ClipboardData(text: formatted));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(l10n.transferAmountCopied)),
+                            );
+                          },
+                          icon: const Icon(Icons.copy, size: 15),
+                          label: Text(l10n.transferCopyAmount),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _darkColor,
+                            side: BorderSide(color: _darkColor),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (hasPlAcc) ...[
+            if (hasBlik) const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _bgColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Text(
+                l10n.groupShareNrb(_myPlAccountNumber),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _darkColor,
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+
+    if (region == AppRegion.eu) {
+      if (_myIban.isEmpty) return const SizedBox.shrink();
+
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: _bgColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade300),
+        ),
+        child: Column(
+          children: [
+            if (_myPaymentLink.isEmpty) ...[
+              Text(
+                l10n.liveSepaBankTransferQr,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: 160,
+                height: 160,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: QrImageView(
+                    data: _buildEpcQrPayload(amount),
+                    eyeStyle: QrEyeStyle(
+                      eyeShape: QrEyeShape.square,
+                      color: _darkColor,
+                    ),
+                    dataModuleStyle: QrDataModuleStyle(
+                      dataModuleShape: QrDataModuleShape.square,
+                      color: _darkColor,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (_myIbanName.isNotEmpty)
+              Text(
+                _myIbanName,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: _darkColor,
+                ),
+              ),
+            Text(
+              l10n.groupShareIban(_myIban),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+                color: _darkColor,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final bool hasUkBank =
+        _mySortCode.isNotEmpty || _myAccountNumber.isNotEmpty;
+    if (!hasUkBank) return const SizedBox.shrink();
 
     final String cleanSortCode = _mySortCode.replaceAll(RegExp(r'[^0-9]'), '');
     final String displaySortCode = cleanSortCode.length >= 6
         ? '${cleanSortCode.substring(0, 2)}-${cleanSortCode.substring(2, 4)}-${cleanSortCode.substring(4, 6)}'
         : _mySortCode;
 
-    final bool hasBankDetails =
-        _mySortCode.isNotEmpty || _myAccountNumber.isNotEmpty;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _bgColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        children: [
+          if (displaySortCode.isNotEmpty)
+            Text(
+              l10n.groupShareSortCode(displaySortCode),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: _darkColor,
+              ),
+            ),
+          if (_myAccountNumber.isNotEmpty)
+            Text(
+              l10n.groupShareAccount(_myAccountNumber),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: _darkColor,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _showPersonSettlementDialog(String person) {
+    final l10n = AppLocalizations.of(context)!;
+    final double amount = _personGrandTotal(person);
+    final String formattedAmount = _formatMoney(amount);
+    final String shareMessage = _buildShareBreakdownForPerson(person, l10n);
 
     showDialog(
       context: context,
@@ -1216,7 +1624,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                               ),
                             ),
                             Text(
-                              _formatPound(share),
+                              _formatMoney(share),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
@@ -1240,7 +1648,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                             ),
                           ),
                           Text(
-                            _formatPound(_personProportionalTip(person)),
+                            _formatMoney(_personProportionalTip(person)),
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
@@ -1279,36 +1687,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
-              if (hasBankDetails)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _bgColor,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade300),
-                  ),
-                  child: Column(
-                    children: [
-                      if (displaySortCode.isNotEmpty)
-                        Text(
-                          l10n.groupShareSortCode(displaySortCode),
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: _darkColor,
-                          ),
-                        ),
-                      if (_myAccountNumber.isNotEmpty)
-                        Text(
-                          l10n.groupShareAccount(_myAccountNumber),
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: _darkColor,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+              _buildRegionPaymentDetailsBox(l10n, amount),
               const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
@@ -1404,6 +1783,11 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final bool hasActiveLive =
+        _activeLiveCode != null && _activeLiveCode!.isNotEmpty;
+    final bool savedMatchesActiveLive = _currentBillId != null &&
+        hasActiveLive &&
+        _liveSessionCode == _activeLiveCode;
 
     return Scaffold(
       backgroundColor: _bgColor,
@@ -1456,7 +1840,101 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
         children: [
           CustomScrollView(
             slivers: [
-              if (_currentBillId != null)
+              if (hasActiveLive)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => _openLiveSession(
+                        _activeLiveCode!,
+                        nameOverride: _activeLiveMyName,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _primaryColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: _primaryColor.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.sensors,
+                              color: _primaryColor,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _activeLiveTitle ??
+                                        l10n.liveTableSplitTitle,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: _darkColor,
+                                    ),
+                                  ),
+                                  Text(
+                                    l10n.quickSplitSyncedLive,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFF475569),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: () => _openLiveSession(
+                                _activeLiveCode!,
+                                nameOverride: _activeLiveMyName,
+                              ),
+                              style: TextButton.styleFrom(
+                                backgroundColor: _primaryColor,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              icon: const Icon(Icons.qr_code_2, size: 16),
+                              label: Text(
+                                _activeLiveCode!,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            if (savedMatchesActiveLive)
+                              IconButton(
+                                icon: Icon(
+                                  Icons.edit_outlined,
+                                  size: 20,
+                                  color: _darkColor,
+                                ),
+                                tooltip: l10n.quickSplitRenameSavedBill,
+                                onPressed: _renameCurrentSavedBill,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (_currentBillId != null && !savedMatchesActiveLive)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -1507,6 +1985,31 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                               ],
                             ),
                           ),
+                          if (_liveSessionCode != null &&
+                              _liveSessionCode!.isNotEmpty)
+                            TextButton.icon(
+                              onPressed: () =>
+                                  _openLiveSession(_liveSessionCode!),
+                              style: TextButton.styleFrom(
+                                backgroundColor: _primaryColor,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              icon: const Icon(Icons.qr_code_2, size: 16),
+                              label: Text(
+                                _liveSessionCode!,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
                           IconButton(
                             icon: Icon(
                               Icons.edit_outlined,
@@ -1741,7 +2244,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                               children: [
                                 Text(
                                   l10n.liveUnassignedWarning(
-                                    _formatPound(_unassignedTotal),
+                                    _formatMoney(_unassignedTotal),
                                   ),
                                   style: TextStyle(
                                     fontSize: 13,
@@ -1844,7 +2347,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
-                                        _formatPound(item.price),
+                                        _formatMoney(item.price),
                                         style: TextStyle(
                                           fontSize: 17,
                                           fontWeight: FontWeight.w900,
@@ -1966,7 +2469,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                       ),
                                     ),
                                     Text(
-                                      _formatPound(_totalTip),
+                                      _formatMoney(_totalTip),
                                       style: TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w800,
@@ -1986,8 +2489,10 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                     ChoiceChip(
                                       label: Text(
                                         _useCustomTipAmount
-                                            ? _formatPound(_customTipAmount)
-                                            : l10n.liveCustomCurrency('£'),
+                                            ? _formatMoney(_customTipAmount)
+                                            : l10n.liveCustomCurrency(
+                                                _regionService.currencySymbol,
+                                              ),
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           color: _useCustomTipAmount
@@ -2019,7 +2524,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                               ),
                             ),
                             Text(
-                              l10n.liveTotalLabel(_formatPound(_grandTotal)),
+                              l10n.liveTotalLabel(_formatMoney(_grandTotal)),
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
@@ -2091,7 +2596,7 @@ class _QuickSplitScreenState extends State<QuickSplitScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    _formatPound(total),
+                                    _formatMoney(total),
                                     style: TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w900,
